@@ -1,6 +1,11 @@
 
 package com.smartnotes.ai.Screens.home
+
+import android.net.Uri
+import android.widget.ImageView
+import androidx.compose.ui.viewinterop.AndroidView
 import com.smartnotes.ai.Screens.common.BottomNavigationBar
+import com.smartnotes.ai.Screens.common.MeetingNotificationDialog
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -67,6 +72,21 @@ fun HomeScreen(
     }
     val displayName = if (savedUserName.isNotBlank()) "$savedUserName, " else "Emily, "
 
+    var profileImageUri by remember {
+        mutableStateOf(
+            if (isPreview) "" else UserDatabaseHelper(context).getUserProfileImage()
+        )
+    }
+
+    var showNotificationDialog by remember { mutableStateOf(false) }
+
+    SideEffect {
+        if (!isPreview) {
+            profileImageUri = UserDatabaseHelper(context).getUserProfileImage()
+            savedUserName = UserDatabaseHelper(context).getUserName()
+        }
+    }
+
     Box(
         modifier = Modifier.fillMaxSize()
     ) {
@@ -109,7 +129,7 @@ fun HomeScreen(
                             .size(50.dp)
                             .clip(CircleShape)
                             .background(Color.White.copy(alpha = 0.75f))
-                            .clickable { },
+                            .clickable { showNotificationDialog = true },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -122,15 +142,44 @@ fun HomeScreen(
 
                     Spacer(modifier = Modifier.width(10.dp))
 
-                    Image(
-                        painter = painterResource(R.drawable.profile),
-                        contentDescription = "Profile",
+                    Box(
                         modifier = Modifier
                             .size(50.dp)
                             .clip(CircleShape)
+                            .background(Color.LightGray)
                             .clickable { onNavigateToProfile() },
-                        contentScale = ContentScale.Crop
-                    )
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (profileImageUri.isNotBlank()) {
+                            AndroidView(
+                                modifier = Modifier.fillMaxSize(),
+                                factory = { ctx ->
+                                    ImageView(ctx).apply {
+                                        scaleType = ImageView.ScaleType.CENTER_CROP
+                                        try {
+                                            setImageURI(Uri.parse(profileImageUri))
+                                        } catch (_: Exception) {
+                                            setImageResource(R.drawable.profile)
+                                        }
+                                    }
+                                },
+                                update = { view ->
+                                    try {
+                                        view.setImageURI(Uri.parse(profileImageUri))
+                                    } catch (_: Exception) {
+                                        view.setImageResource(R.drawable.profile)
+                                    }
+                                }
+                            )
+                        } else {
+                            Image(
+                                painter = painterResource(R.drawable.profile),
+                                contentDescription = "Profile",
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Crop
+                            )
+                        }
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(18.dp))
@@ -535,6 +584,12 @@ Column(
                         3 -> onNavigateToProfile()
                     }
                 }
+            )
+        }
+
+        if (showNotificationDialog) {
+            MeetingNotificationDialog(
+                onDismiss = { showNotificationDialog = false }
             )
         }
     }

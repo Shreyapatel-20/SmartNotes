@@ -74,7 +74,7 @@ fun BottomNavItem(
                 brush = Brush.linearGradient(
                     colors = if (selected) {
                         listOf(
-                            Color(0xFFB978E8),
+                            Color(0xFFB978E8).copy(alpha = 1f),
                             Color(0xFF634DE3)
                         )
                     } else {
