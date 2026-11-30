@@ -22,6 +22,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -32,8 +34,6 @@ import androidx.compose.ui.unit.sp
 import com.smartnotes.ai.R
 import com.smartnotes.ai.db.UserDatabaseHelper
 import com.smartnotes.ai.ui.theme.Lufga
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalInspectionMode
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -50,27 +50,32 @@ fun AddScheduleMeetingScreen(
     val context = LocalContext.current
     val dbHelper = remember { if (isPreview) null else UserDatabaseHelper(context) }
 
-    val calendar = remember { Calendar.getInstance() }
-    val monthYearStr = remember { SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(calendar.time) }
-    val daysList = remember {
+    var meetingName by remember { mutableStateOf("") }
+    var currentCalendar by remember { mutableStateOf(Calendar.getInstance()) }
+    var selectedDate by remember { mutableIntStateOf(currentCalendar.get(Calendar.DAY_OF_MONTH)) }
+    var selectedSlot by remember { mutableStateOf("9:00 AM") }
+    var keyHighlights by remember { mutableStateOf("") }
+
+    val monthYearStr = remember(currentCalendar.timeInMillis) {
+        SimpleDateFormat("MMMM yyyy", Locale.ENGLISH).format(currentCalendar.time)
+    }
+
+    val daysList = remember(currentCalendar.timeInMillis, selectedDate) {
         val list = mutableListOf<Pair<String, Int>>()
-        val dayOfWeekFormat = SimpleDateFormat("E", Locale.getDefault())
-        val tempCal = calendar.clone() as Calendar
-        tempCal.add(Calendar.DAY_OF_YEAR, -3)
-        repeat(7) {
-            val dayName = dayOfWeekFormat.format(tempCal.time).take(3)
-            val dayNum = tempCal.get(Calendar.DAY_OF_MONTH)
-            list.add(dayName to dayNum)
-            tempCal.add(Calendar.DAY_OF_YEAR, 1)
+        val tempCal = currentCalendar.clone() as Calendar
+        val dayFormat = SimpleDateFormat("EEE", Locale.ENGLISH)
+        val maxDaysInMonth = tempCal.getActualMaximum(Calendar.DAY_OF_MONTH)
+
+        val startDay = (selectedDate - 3).coerceIn(1, (maxDaysInMonth - 6).coerceAtLeast(1))
+        for (i in 0 until 7) {
+            val d = startDay + i
+            if (d <= maxDaysInMonth) {
+                tempCal.set(Calendar.DAY_OF_MONTH, d)
+                list.add(dayFormat.format(tempCal.time) to d)
+            }
         }
         list
     }
-
-    val todayDayNum = calendar.get(Calendar.DAY_OF_MONTH)
-    var meetingName by remember { mutableStateOf("") }
-    var selectedDate by remember { mutableIntStateOf(todayDayNum) }
-    var selectedSlot by remember { mutableStateOf("9:00 AM") }
-    var keyHighlights by remember { mutableStateOf("") }
 
     val morningSlots = listOf("8:30 AM", "9:00 AM", "9:30 AM", "10:00 AM", "10:30 AM", "11:00 AM")
     val afternoonSlots = listOf("3:00 PM", "3:30 PM", "4:00 PM", "4:30 PM", "5:00 PM", "5:30 PM")
@@ -97,7 +102,7 @@ fun AddScheduleMeetingScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 48.dp, bottom = 12.dp)
-                    .height(42.dp),
+                    .height(25.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
@@ -136,7 +141,7 @@ fun AddScheduleMeetingScreen(
                     .height(52.dp)
                     .clip(RoundedCornerShape(30.dp))
                     .background(Color.White.copy(alpha = 0.85f))
-                    .padding(4.dp),
+                    .padding(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // Meeting (Unselected)
@@ -152,7 +157,7 @@ fun AddScheduleMeetingScreen(
                     Text(
                         text = "Meeting",
                         fontFamily = Lufga,
-                        fontSize = 16.sp,
+                        fontSize = 18.sp,
                         fontWeight = FontWeight.Medium,
                         color = DarkText
                     )
@@ -170,7 +175,7 @@ fun AddScheduleMeetingScreen(
                     Text(
                         text = "Schedule",
                         fontFamily = Lufga,
-                        fontSize = 16.sp,
+                        fontSize = 18.sp,
                         fontWeight = FontWeight.Medium,
                         color = Color.White
                     )
@@ -251,7 +256,13 @@ fun AddScheduleMeetingScreen(
                             imageVector = Icons.Default.ChevronLeft,
                             contentDescription = "Previous Month",
                             tint = DarkText,
-                            modifier = Modifier.size(30.dp)
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clickable {
+                                    val newCal = currentCalendar.clone() as Calendar
+                                    newCal.add(Calendar.MONTH, -1)
+                                    currentCalendar = newCal
+                                }
                         )
 
                         Text(
@@ -266,7 +277,13 @@ fun AddScheduleMeetingScreen(
                             imageVector = Icons.Default.ChevronRight,
                             contentDescription = "Next Month",
                             tint = DarkText,
-                            modifier = Modifier.size(30.dp)
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clickable {
+                                    val newCal = currentCalendar.clone() as Calendar
+                                    newCal.add(Calendar.MONTH, 1)
+                                    currentCalendar = newCal
+                                }
                         )
                     }
 
@@ -458,18 +475,14 @@ fun AddScheduleMeetingScreen(
             ) {
                 Button(
                     onClick = {
-                        val trimmedName = meetingName.trim()
-                        if (trimmedName.isNotBlank()) {
-                            val monthStr = SimpleDateFormat("MMMM", Locale.getDefault()).format(calendar.time)
-                            val yearStr = SimpleDateFormat("yyyy", Locale.getDefault()).format(calendar.time)
-                            val dateText = "$monthStr $selectedDate, $yearStr"
-                            dbHelper?.insertScheduledMeeting(
-                                meetingName = trimmedName,
-                                dateText = dateText,
-                                timeSlot = selectedSlot,
-                                keyHighlights = keyHighlights.trim()
-                            )
-                        }
+                        val nameToSave = meetingName.trim().ifBlank { "Scheduled Meeting" }
+                        val fullDateStr = "$selectedDate $monthYearStr"
+                        dbHelper?.insertScheduledMeeting(
+                            meetingName = nameToSave,
+                            dateText = fullDateStr,
+                            timeSlot = selectedSlot,
+                            keyHighlights = keyHighlights.trim()
+                        )
                         onContinueClick()
                     },
                     modifier = Modifier

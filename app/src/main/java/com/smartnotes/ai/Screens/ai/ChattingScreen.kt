@@ -190,7 +190,7 @@ fun ChattingScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
-                        painter = painterResource(R.drawable.share),
+                        painter = painterResource(R.drawable.url),
                         contentDescription = "Attach",
                         tint = Color(0xFF808080),
                         modifier = Modifier

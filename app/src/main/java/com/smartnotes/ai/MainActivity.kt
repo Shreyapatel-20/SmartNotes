@@ -63,6 +63,8 @@ class MainActivity : ComponentActivity() {
             var selectedMeetingName by remember { mutableStateOf("Weekly Team Meeting") }
             var selectedMeetingDate by remember { mutableStateOf("June 18, 2026") }
             var selectedMeetingHighlights by remember { mutableStateOf("UI Design Approval granted for the new dashboard layout.") }
+            var selectedRecentMeetingTitle by remember { mutableStateOf("Weekly Team Meeting") }
+            var selectedRecentMeetingDate by remember { mutableStateOf("01/02/26 • 10:30 AM") }
 
             when (currentScreen) {
 
@@ -227,7 +229,9 @@ class MainActivity : ComponentActivity() {
                         onUpcomingTabClick = {
                             currentScreen = "meeting_links"
                         },
-                        onMeetingCardClick = {
+                        onMeetingCardClick = { title, date ->
+                            selectedRecentMeetingTitle = title
+                            selectedRecentMeetingDate = date
                             currentScreen = "recent_meeting_notes"
                         },
                         onShowScheduleClick = {
@@ -241,6 +245,8 @@ class MainActivity : ComponentActivity() {
 
                 "recent_meeting_notes" -> {
                     RecentMeetingNotesScreen(
+                        meetingTitle = selectedRecentMeetingTitle,
+                        meetingDate = selectedRecentMeetingDate,
                         onBackClick = {
                             currentScreen = "recent_meeting_links"
                         }

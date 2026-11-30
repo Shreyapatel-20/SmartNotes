@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -21,6 +22,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -32,13 +35,98 @@ import com.smartnotes.ai.R
 import com.smartnotes.ai.db.ScheduledMeetingModel
 import com.smartnotes.ai.db.UserDatabaseHelper
 import com.smartnotes.ai.ui.theme.Lufga
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalInspectionMode
 import java.text.SimpleDateFormat
-import java.util.Date
+import java.util.Calendar
 import java.util.Locale
 
 private val DarkText = Color.Black
+
+private fun calculateStartIn(dateText: String, timeSlot: String, nowMillis: Long = System.currentTimeMillis()): String {
+    try {
+        val trimmedDate = dateText.trim()
+        val trimmedTime = timeSlot.trim()
+
+        var targetMillis: Long? = null
+
+        if (trimmedDate.equals("Today", ignoreCase = true)) {
+            val timeFmt = SimpleDateFormat("h:mm a", Locale.ENGLISH).apply { isLenient = false }
+            val timeDate = timeFmt.parse(trimmedTime)
+            if (timeDate != null) {
+                val calTemp = Calendar.getInstance().apply { time = timeDate }
+                val calTarget = Calendar.getInstance().apply {
+                    timeInMillis = nowMillis
+                    set(Calendar.HOUR_OF_DAY, calTemp.get(Calendar.HOUR_OF_DAY))
+                    set(Calendar.MINUTE, calTemp.get(Calendar.MINUTE))
+                    set(Calendar.SECOND, 0)
+                    set(Calendar.MILLISECOND, 0)
+                }
+                if (calTarget.timeInMillis < nowMillis) {
+                    calTarget.add(Calendar.DAY_OF_YEAR, 1)
+                }
+                targetMillis = calTarget.timeInMillis
+            }
+        } else if (trimmedDate.equals("Tomorrow", ignoreCase = true)) {
+            val timeFmt = SimpleDateFormat("h:mm a", Locale.ENGLISH).apply { isLenient = false }
+            val timeDate = timeFmt.parse(trimmedTime)
+            if (timeDate != null) {
+                val calTemp = Calendar.getInstance().apply { time = timeDate }
+                val calTarget = Calendar.getInstance().apply {
+                    timeInMillis = nowMillis
+                    add(Calendar.DAY_OF_YEAR, 1)
+                    set(Calendar.HOUR_OF_DAY, calTemp.get(Calendar.HOUR_OF_DAY))
+                    set(Calendar.MINUTE, calTemp.get(Calendar.MINUTE))
+                    set(Calendar.SECOND, 0)
+                    set(Calendar.MILLISECOND, 0)
+                }
+                targetMillis = calTarget.timeInMillis
+            }
+        } else {
+            val fullStr = "$trimmedDate $trimmedTime".replace("•", " ").replace(",", " ").trim()
+            val formatters = listOf(
+                SimpleDateFormat("d MMMM yyyy h:mm a", Locale.ENGLISH),
+                SimpleDateFormat("d MMMM yyyy h:mm a", Locale.getDefault()),
+                SimpleDateFormat("d MMM yyyy h:mm a", Locale.ENGLISH),
+                SimpleDateFormat("MMMM d yyyy h:mm a", Locale.ENGLISH),
+                SimpleDateFormat("MMM d yyyy h:mm a", Locale.ENGLISH),
+                SimpleDateFormat("dd/MM/yyyy h:mm a", Locale.ENGLISH),
+                SimpleDateFormat("dd/MM/yy h:mm a", Locale.ENGLISH),
+                SimpleDateFormat("yyyy-MM-dd h:mm a", Locale.ENGLISH)
+            )
+            for (fmt in formatters) {
+                fmt.isLenient = false
+                try {
+                    val date = fmt.parse(fullStr)
+                    if (date != null) {
+                        targetMillis = date.time
+                        break
+                    }
+                } catch (_: Exception) {
+                }
+            }
+        }
+
+        if (targetMillis != null) {
+            val diffMs = targetMillis - nowMillis
+            if (diffMs <= 0) {
+                return "Live now"
+            }
+            val totalSec = diffMs / 1000
+            val days = totalSec / (24 * 3600)
+            val hours = (totalSec % (24 * 3600)) / 3600
+            val minutes = (totalSec % 3600) / 60
+            val seconds = totalSec % 60
+
+            return when {
+                days > 0 -> "${days}d ${hours}h"
+                hours > 0 -> "${hours}h ${minutes}m"
+                minutes > 0 -> "${minutes}m ${seconds}s"
+                else -> "${seconds}s"
+            }
+        }
+    } catch (_: Exception) {
+    }
+    return "2h 15m"
+}
 
 @Composable
 fun MeetingLinksScreen(
@@ -52,16 +140,34 @@ fun MeetingLinksScreen(
     val context = LocalContext.current
     val dbHelper = remember { if (isPreview) null else UserDatabaseHelper(context) }
     var scheduledMeetingsList by remember { mutableStateOf<List<ScheduledMeetingModel>>(emptyList()) }
-    val currentDateTimeStr = remember { SimpleDateFormat("dd/MM/yy • hh:mm a", Locale.getDefault()).format(Date()) }
+
+    var currentTimeMillis by remember { mutableStateOf(System.currentTimeMillis()) }
 
     LaunchedEffect(Unit) {
         if (!isPreview && dbHelper != null) {
             scheduledMeetingsList = dbHelper.getAllScheduledMeetings()
         }
+        while (true) {
+            kotlinx.coroutines.delay(1000)
+            currentTimeMillis = System.currentTimeMillis()
+        }
     }
 
     var searchQuery by remember { mutableStateOf("") }
     var selectedTab by remember { mutableIntStateOf(0) } // 0: Upcoming, 1: Recent
+
+    val filteredList = scheduledMeetingsList.filter { meeting ->
+        searchQuery.isBlank() ||
+        meeting.meetingName.contains(searchQuery, ignoreCase = true) ||
+        meeting.keyHighlights.contains(searchQuery, ignoreCase = true)
+    }
+
+    val cardThemeList = listOf(
+        Triple(Color(0xFFD1F1EF), Color(0xFFE4F9F6), Color(0xFFB1F0EC)), // Mint
+        Triple(Color(0xFFFEDBE3), Color(0xFFFEF1F4), Color(0xFFFFC5D3)), // Pink
+        Triple(Color(0xFFFFF3D3), Color(0xFFFFF9E5), Color(0xFFFFE8A8)), // Yellow
+        Triple(Color(0xFFEFE9FE), Color(0xFFF7F4FF), Color(0xFFD8C7FF))  // Purple
+    )
 
     Box(
         modifier = Modifier.fillMaxSize()
@@ -203,7 +309,7 @@ fun MeetingLinksScreen(
                             if (selectedTab == 1) Modifier.background(Color.Black)
                             else Modifier.border(1.dp, Color(0xFFB0B0B0), RoundedCornerShape(30.dp))
                         )
-                        .clickable { 
+                        .clickable {
                             selectedTab = 1
                             onRecentTabClick()
                         },
@@ -227,12 +333,37 @@ fun MeetingLinksScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 contentPadding = PaddingValues(bottom = 20.dp)
             ) {
-                scheduledMeetingsList.forEach { meeting ->
+                if (filteredList.isEmpty()) {
                     item {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 32.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = if (searchQuery.isNotBlank()) "No upcoming meetings found matching '$searchQuery'" else "No upcoming scheduled meetings.\nTap 'Schedule Meeting' below to schedule one!",
+                                fontFamily = Lufga,
+                                fontSize = 14.sp,
+                                color = Color.Gray,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                } else {
+                    itemsIndexed(
+                        items = filteredList,
+                        key = { _, meeting -> meeting.id }
+                    ) { index, meeting ->
+                        val realStartIn = calculateStartIn(meeting.dateText, meeting.timeSlot, currentTimeMillis)
+                        val theme = cardThemeList[index % cardThemeList.size]
+
                         SwipeableMeetingCard(
                             meeting = meeting,
-                            backgroundColor = Color(0xFFD1F1EF),
-                            innerBoxColor = Color(0xFFE4F9F6),
+                            backgroundColor = theme.first,
+                            innerBoxColor = theme.second,
+                            joinButtonColor = theme.third,
+                            startInCalculated = realStartIn,
                             onCardClick = onMeetingCardClick,
                             onDelete = {
                                 dbHelper?.deleteScheduledMeeting(meeting.id)
@@ -240,34 +371,6 @@ fun MeetingLinksScreen(
                             }
                         )
                     }
-                }
-
-                // CARD 1: Weekly Team Meeting
-                item {
-                    MeetingCard(
-                        backgroundColor = Color(0xFFFEDBE3),
-                        innerBoxColor = Color(0xFFFEF1F4),
-                        badgeText = "Next Meeting",
-                        title = "Weekly Team Meeting",
-                        timeText = currentDateTimeStr,
-                        startInText = "2h 15m",
-                        joinButtonColor = Color(0xFFFFC5D3),
-                        onCardClick = { onMeetingCardClick("Weekly Team Meeting", "June 18, 2026", "UI Design Approval granted for the new dashboard layout.") }
-                    )
-                }
-
-                // CARD 2: Project Meeting
-                item {
-                    MeetingCard(
-                        backgroundColor = Color(0xFFFFF3D3),
-                        innerBoxColor = Color(0xFFFFF9E5),
-                        badgeText = "Next Meeting",
-                        title = "Project Meeting",
-                        timeText = currentDateTimeStr,
-                        startInText = "6h 23m",
-                        joinButtonColor = Color(0xFFFFE8A8),
-                        onCardClick = { onMeetingCardClick("Project Meeting", "June 18, 2026", "Reviewed project milestones and assigned tasks.") }
-                    )
                 }
 
                 // BOTTOM ACTION CARDS
@@ -368,175 +471,14 @@ fun MeetingLinksScreen(
     }
 }
 
-@Composable
-fun MeetingCard(
-    backgroundColor: Color,
-    innerBoxColor: Color = Color.White.copy(alpha = 0.65f),
-    badgeText: String,
-    title: String,
-    timeText: String,
-    startInText: String,
-    joinButtonColor: Color,
-    onCardClick: () -> Unit = {}
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(210.dp)
-            .clip(RoundedCornerShape(30.dp))
-            .background(backgroundColor)
-            .clickable { onCardClick() }
-            .padding(18.dp)
-    ) {
-        // TOP BADGE
-        Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(30.dp))
-                .background(Color.White)
-                .padding(horizontal = 10.dp, vertical = 4.dp)
-        ) {
-            Text(
-                text = badgeText,
-                fontFamily = Lufga,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-                color = Color(0xFF666666)
-            )
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        // TITLE AND SUBTITLE WITH ARROW BUTTON
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(
-                modifier = Modifier.weight(1f)
-            ) {
-                Text(
-                    text = title,
-                    fontFamily = Lufga,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = DarkText
-                )
-
-                Spacer(modifier = Modifier.height(4.dp))
-
-                // TIME SUBTITLE
-                Row(
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.AccessTime,
-                        contentDescription = null,
-                        tint = Color(0xFF777780),
-                        modifier = Modifier.size(16.dp)
-                    )
-
-                    Spacer(modifier = Modifier.width(6.dp))
-
-                    Text(
-                        text = timeText,
-                        fontFamily = Lufga,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Normal,
-                        color = Color(0xFF777780)
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.width(12.dp))
-
-            Box(
-                modifier = Modifier
-                    .size(35.dp)
-                    .clip(CircleShape)
-                    .background(Color.White)
-                    .clickable { onCardClick() },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = "Open Meeting Notes",
-                    tint = DarkText,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // INNER COUNTDOWN AND JOIN BOX
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(88.dp)
-                .clip(RoundedCornerShape(20.dp))
-                .background(innerBoxColor)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column {
-                Text(
-                    text = "Start in",
-                    fontFamily = Lufga,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Normal,
-                    color = Color(0xFF000000)
-                )
-
-                Spacer(modifier = Modifier.height(2.dp))
-
-                Text(
-                    text = startInText,
-                    fontFamily = Lufga,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = DarkText
-                )
-            }
-
-            // JOIN BUTTON
-            Row(
-                modifier = Modifier
-                    .height(50.dp)
-                    .clip(RoundedCornerShape(17.dp))
-                    .background(joinButtonColor)
-                    .clickable { }
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.video),
-                    contentDescription = "Join",
-                    tint = Color(0xff000000),
-                    modifier = Modifier.size(24.dp)
-                )
-
-                Spacer(modifier = Modifier.width(6.dp))
-
-                Text(
-                    text = "Join",
-                    fontFamily = Lufga,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = DarkText
-                )
-            }
-        }
-    }
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SwipeableMeetingCard(
     meeting: ScheduledMeetingModel,
     backgroundColor: Color,
     innerBoxColor: Color,
+    joinButtonColor: Color,
+    startInCalculated: String = "2h 15m",
     onCardClick: (name: String, date: String, highlights: String) -> Unit,
     onDelete: () -> Unit
 ) {
@@ -613,8 +555,8 @@ fun SwipeableMeetingCard(
                 badgeText = "Next Meeting",
                 title = meeting.meetingName,
                 timeText = "${meeting.dateText} • ${meeting.timeSlot}",
-                startInText = calculateTimeRemaining(meeting.dateText, meeting.timeSlot),
-                joinButtonColor = Color(0xFFB5EAEA),
+                startInText = startInCalculated,
+                joinButtonColor = joinButtonColor,
                 onCardClick = { onCardClick(meeting.meetingName, meeting.dateText, meeting.keyHighlights) }
             )
         },
@@ -623,30 +565,178 @@ fun SwipeableMeetingCard(
     )
 }
 
+@Composable
+fun MeetingCard(
+    backgroundColor: Color,
+    innerBoxColor: Color = Color.White.copy(alpha = 0.65f),
+    badgeText: String,
+    title: String,
+    timeText: String,
+    startInText: String,
+    joinButtonColor: Color,
+    onCardClick: () -> Unit = {}
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(210.dp)
+            .clip(RoundedCornerShape(30.dp))
+            .background(backgroundColor)
+            .clickable { onCardClick() }
+            .padding(18.dp)
+    ) {
+        // TOP BADGE
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(30.dp))
+                .background(Color.White)
+                .padding(horizontal = 10.dp, vertical = 4.dp)
+        ) {
+            Text(
+                text = badgeText,
+                fontFamily = Lufga,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                color = Color(0xFF666666)
+            )
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        // TITLE AND SUBTITLE WITH ARROW BUTTON
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(
+                    text = title,
+                    fontFamily = Lufga,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = DarkText,
+                    maxLines = 1
+                )
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                // TIME SUBTITLE
+                Row(
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.AccessTime,
+                        contentDescription = null,
+                        tint = Color(0xFF777780),
+                        modifier = Modifier.size(16.dp)
+                    )
+
+                    Spacer(modifier = Modifier.width(6.dp))
+
+                    Text(
+                        text = timeText,
+                        fontFamily = Lufga,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Normal,
+                        color = Color(0xFF777780),
+                        maxLines = 1
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.width(12.dp))
+
+            Box(
+                modifier = Modifier
+                    .size(35.dp)
+                    .clip(CircleShape)
+                    .background(Color.White)
+                    .clickable { onCardClick() },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                    contentDescription = "Open Meeting Notes",
+                    tint = DarkText,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // INNER COUNTDOWN AND JOIN BOX
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(88.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .background(innerBoxColor)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(
+                    text = "Start in",
+                    fontFamily = Lufga,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Normal,
+                    color = Color(0xFF000000)
+                )
+
+                Spacer(modifier = Modifier.height(2.dp))
+
+                Text(
+                    text = startInText,
+                    fontFamily = Lufga,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = DarkText,
+                    maxLines = 1
+                )
+            }
+
+            Spacer(modifier = Modifier.width(8.dp))
+
+            // JOIN BUTTON
+            Row(
+                modifier = Modifier
+                    .height(50.dp)
+                    .clip(RoundedCornerShape(17.dp))
+                    .background(joinButtonColor)
+                    .clickable { }
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.video),
+                    contentDescription = "Join",
+                    tint = Color(0xff000000),
+                    modifier = Modifier.size(24.dp)
+                )
+
+                Spacer(modifier = Modifier.width(6.dp))
+
+                Text(
+                    text = "Join",
+                    fontFamily = Lufga,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = DarkText
+                )
+            }
+        }
+    }
+}
+
 @Preview(showBackground = true)
 @Composable
 fun MeetingLinksScreenPreview() {
     MeetingLinksScreen()
-}
-
-private fun calculateTimeRemaining(dateStr: String, slotStr: String): String {
-    return try {
-        val format = SimpleDateFormat("MMMM d, yyyy h:mm a", Locale.getDefault())
-        val targetDate = format.parse("$dateStr $slotStr") ?: return "2h 15m"
-        val diffMillis = targetDate.time - System.currentTimeMillis()
-        if (diffMillis <= 0) {
-            return "Now"
-        }
-        val hours = diffMillis / (1000 * 60 * 60)
-        val minutes = (diffMillis / (1000 * 60)) % 60
-        val days = hours / 24
-        val remHours = hours % 24
-        if (days > 0) {
-            "${days}d ${remHours}h"
-        } else {
-            "${hours}h ${minutes}m"
-        }
-    } catch (_: Exception) {
-        "2h 15m"
-    }
 }

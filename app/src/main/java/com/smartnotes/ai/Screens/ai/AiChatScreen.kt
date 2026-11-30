@@ -185,7 +185,7 @@ fun AiChatScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(90.dp))
+            Spacer(modifier = Modifier.height(130.dp))
         }
 
         // BOTTOM NAVIGATION BAR

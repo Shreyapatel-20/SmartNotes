@@ -57,11 +57,25 @@ data class ScheduledMeetingModel(
     val keyHighlights: String
 )
 
+data class RecentMeetingNoteModel(
+    val id: Int = 0,
+    val title: String,
+    val notes: String,
+    val dateText: String = ""
+)
+
+data class AppRatingModel(
+    val id: Int = 0,
+    val rating: Int,
+    val feedback: String = "",
+    val timestamp: String = ""
+)
+
 class UserDatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME, null, DATABASE_VERSION) {
 
     companion object {
         private const val DATABASE_NAME = "SmartNotesUser.db"
-        private const val DATABASE_VERSION = 19
+        private const val DATABASE_VERSION = 21
         private const val TABLE_USER = "user_profile"
         private const val COLUMN_ID = "id"
         private const val COLUMN_NAME = "user_name"
@@ -110,6 +124,18 @@ class UserDatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_
         private const val COLUMN_SM_DATE = "date_text"
         private const val COLUMN_SM_SLOT = "time_slot"
         private const val COLUMN_SM_HIGHLIGHTS = "key_highlights"
+
+        private const val TABLE_RECENT_MEETING_NOTES = "recent_meeting_notes"
+        private const val COLUMN_RMN_ID = "rmn_id"
+        private const val COLUMN_RMN_TITLE = "title"
+        private const val COLUMN_RMN_NOTES = "notes"
+        private const val COLUMN_RMN_DATE = "date_text"
+
+        private const val TABLE_APP_RATINGS = "app_ratings"
+        private const val COLUMN_RATING_ID = "rating_id"
+        private const val COLUMN_RATING_SCORE = "rating_score"
+        private const val COLUMN_RATING_FEEDBACK = "feedback"
+        private const val COLUMN_RATING_TIMESTAMP = "timestamp"
     }
 
     override fun onCreate(db: SQLiteDatabase) {
@@ -170,10 +196,46 @@ class UserDatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_
                 + COLUMN_SM_HIGHLIGHTS + " TEXT)")
         db.execSQL(createScheduledMeetingsTable)
 
+        val createRecentMeetingNotesTable = ("CREATE TABLE IF NOT EXISTS " + TABLE_RECENT_MEETING_NOTES + " ("
+                + COLUMN_RMN_ID + " INTEGER PRIMARY KEY AUTOINCREMENT, "
+                + COLUMN_RMN_TITLE + " TEXT NOT NULL, "
+                + COLUMN_RMN_NOTES + " TEXT, "
+                + COLUMN_RMN_DATE + " TEXT)")
+        db.execSQL(createRecentMeetingNotesTable)
+
+        val createAppRatingsTable = ("CREATE TABLE IF NOT EXISTS " + TABLE_APP_RATINGS + " ("
+                + COLUMN_RATING_ID + " INTEGER PRIMARY KEY AUTOINCREMENT, "
+                + COLUMN_RATING_SCORE + " INTEGER NOT NULL, "
+                + COLUMN_RATING_FEEDBACK + " TEXT, "
+                + COLUMN_RATING_TIMESTAMP + " TEXT)")
+        db.execSQL(createAppRatingsTable)
+
         // Seed default sample data
         seedDefaultNotes(db)
         seedDefaultDocuments(db)
         seedDefaultImages(db)
+    }
+
+    override fun onOpen(db: SQLiteDatabase) {
+        super.onOpen(db)
+        try {
+            db.execSQL("CREATE TABLE IF NOT EXISTS $TABLE_RECENT_MEETING_NOTES ("
+                    + "$COLUMN_RMN_ID INTEGER PRIMARY KEY AUTOINCREMENT, "
+                    + "$COLUMN_RMN_TITLE TEXT NOT NULL, "
+                    + "$COLUMN_RMN_NOTES TEXT, "
+                    + "$COLUMN_RMN_DATE TEXT)")
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+        try {
+            db.execSQL("CREATE TABLE IF NOT EXISTS $TABLE_APP_RATINGS ("
+                    + "$COLUMN_RATING_ID INTEGER PRIMARY KEY AUTOINCREMENT, "
+                    + "$COLUMN_RATING_SCORE INTEGER NOT NULL, "
+                    + "$COLUMN_RATING_FEEDBACK TEXT, "
+                    + "$COLUMN_RATING_TIMESTAMP TEXT)")
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -200,6 +262,30 @@ class UserDatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_
                         + COLUMN_SM_SLOT + " TEXT, "
                         + COLUMN_SM_HIGHLIGHTS + " TEXT)")
                 db.execSQL(createScheduledMeetingsTable)
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+        if (oldVersion < 20) {
+            try {
+                val createRecentMeetingNotesTable = ("CREATE TABLE IF NOT EXISTS " + TABLE_RECENT_MEETING_NOTES + " ("
+                        + COLUMN_RMN_ID + " INTEGER PRIMARY KEY AUTOINCREMENT, "
+                        + COLUMN_RMN_TITLE + " TEXT NOT NULL, "
+                        + COLUMN_RMN_NOTES + " TEXT, "
+                        + COLUMN_RMN_DATE + " TEXT)")
+                db.execSQL(createRecentMeetingNotesTable)
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+        if (oldVersion < 21) {
+            try {
+                val createAppRatingsTable = ("CREATE TABLE IF NOT EXISTS " + TABLE_APP_RATINGS + " ("
+                        + COLUMN_RATING_ID + " INTEGER PRIMARY KEY AUTOINCREMENT, "
+                        + COLUMN_RATING_SCORE + " INTEGER NOT NULL, "
+                        + COLUMN_RATING_FEEDBACK + " TEXT, "
+                        + COLUMN_RATING_TIMESTAMP + " TEXT)")
+                db.execSQL(createAppRatingsTable)
             } catch (e: Exception) {
                 e.printStackTrace()
             }
@@ -288,6 +374,49 @@ class UserDatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_
             }
             cursor.close()
             name
+        } catch (e: Exception) {
+            ""
+        }
+    }
+
+    fun saveUserProfileImage(imageUri: String) {
+        try {
+            val db = writableDatabase ?: return
+            try {
+                db.execSQL("ALTER TABLE $TABLE_USER ADD COLUMN profile_image_uri TEXT")
+            } catch (_: Exception) {}
+
+            val values = ContentValues().apply {
+                put("profile_image_uri", imageUri)
+            }
+
+            val cursor = db.rawQuery("SELECT $COLUMN_ID FROM $TABLE_USER LIMIT 1", null)
+            if (cursor.moveToFirst()) {
+                val id = cursor.getInt(cursor.getColumnIndexOrThrow(COLUMN_ID))
+                db.update(TABLE_USER, values, "$COLUMN_ID = ?", arrayOf(id.toString()))
+            } else {
+                values.put(COLUMN_NAME, "Mikal jordan")
+                db.insert(TABLE_USER, null, values)
+            }
+            cursor.close()
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
+
+    fun getUserProfileImage(): String {
+        return try {
+            val db = readableDatabase ?: return ""
+            var uri = ""
+            val cursor = db.rawQuery("SELECT * FROM $TABLE_USER LIMIT 1", null)
+            if (cursor.moveToFirst()) {
+                val idx = cursor.getColumnIndex("profile_image_uri")
+                if (idx != -1) {
+                    uri = cursor.getString(idx) ?: ""
+                }
+            }
+            cursor.close()
+            uri
         } catch (e: Exception) {
             ""
         }
@@ -676,4 +805,149 @@ class UserDatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_
             -1
         }
     }
+
+    // RECENT MEETING NOTES Methods
+    fun insertRecentMeetingNote(title: String, notes: String, dateText: String = ""): Long {
+        return try {
+            val db = writableDatabase ?: return -1L
+            val values = ContentValues().apply {
+                put(COLUMN_RMN_TITLE, title.ifBlank { "Untitled Meeting Note" })
+                put(COLUMN_RMN_NOTES, notes)
+                put(COLUMN_RMN_DATE, dateText)
+            }
+            db.insert(TABLE_RECENT_MEETING_NOTES, null, values)
+        } catch (e: Exception) {
+            -1L
+        }
+    }
+
+    fun updateRecentMeetingNote(noteId: Int, title: String, notes: String, dateText: String = ""): Int {
+        return try {
+            val db = writableDatabase ?: return -1
+            val values = ContentValues().apply {
+                put(COLUMN_RMN_TITLE, title.ifBlank { "Untitled Meeting Note" })
+                put(COLUMN_RMN_NOTES, notes)
+                put(COLUMN_RMN_DATE, dateText)
+            }
+            db.update(TABLE_RECENT_MEETING_NOTES, values, "$COLUMN_RMN_ID = ?", arrayOf(noteId.toString()))
+        } catch (e: Exception) {
+            -1
+        }
+    }
+
+    fun getAllRecentMeetingNotes(): List<RecentMeetingNoteModel> {
+        val list = mutableListOf<RecentMeetingNoteModel>()
+        try {
+            val db = readableDatabase ?: return list
+            val cursor = db.rawQuery("SELECT * FROM $TABLE_RECENT_MEETING_NOTES ORDER BY $COLUMN_RMN_ID DESC", null)
+            if (cursor.moveToFirst()) {
+                val idCol = cursor.getColumnIndexOrThrow(COLUMN_RMN_ID)
+                val titleCol = cursor.getColumnIndexOrThrow(COLUMN_RMN_TITLE)
+                val notesCol = cursor.getColumnIndexOrThrow(COLUMN_RMN_NOTES)
+                val dateCol = cursor.getColumnIndexOrThrow(COLUMN_RMN_DATE)
+                do {
+                    val id = cursor.getInt(idCol)
+                    val title = cursor.getString(titleCol) ?: ""
+                    val notes = cursor.getString(notesCol) ?: ""
+                    val dateText = cursor.getString(dateCol) ?: ""
+                    list.add(RecentMeetingNoteModel(id, title, notes, dateText))
+                } while (cursor.moveToNext())
+            }
+            cursor.close()
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+        return list
+    }
+
+    fun deleteRecentMeetingNote(noteId: Int): Int {
+        return try {
+            val db = writableDatabase ?: return -1
+            db.delete(TABLE_RECENT_MEETING_NOTES, "$COLUMN_RMN_ID = ?", arrayOf(noteId.toString()))
+        } catch (e: Exception) {
+            -1
+        }
+    }
+
+    fun updateRecentMeetingNoteTitle(oldTitle: String, newTitle: String): Int {
+        return try {
+            val db = writableDatabase ?: return -1
+            val values = ContentValues().apply {
+                put(COLUMN_RMN_TITLE, newTitle.ifBlank { "Untitled Meeting Note" })
+            }
+            db.update(TABLE_RECENT_MEETING_NOTES, values, "$COLUMN_RMN_TITLE = ?", arrayOf(oldTitle))
+        } catch (e: Exception) {
+            -1
+        }
+    }
+
+    fun deleteRecentMeetingNoteByTitle(title: String): Int {
+        return try {
+            val db = writableDatabase ?: return -1
+            db.delete(TABLE_RECENT_MEETING_NOTES, "$COLUMN_RMN_TITLE = ?", arrayOf(title))
+        } catch (e: Exception) {
+            -1
+        }
+    }
+
+    // APP RATING METHODS
+    fun insertAppRating(rating: Int, feedback: String = "", timestamp: String = ""): Long {
+        return try {
+            val db = writableDatabase ?: return -1L
+            val values = ContentValues().apply {
+                put(COLUMN_RATING_SCORE, rating.coerceIn(1, 5))
+                put(COLUMN_RATING_FEEDBACK, feedback.trim())
+                put(COLUMN_RATING_TIMESTAMP, timestamp)
+            }
+            db.insert(TABLE_APP_RATINGS, null, values)
+        } catch (e: Exception) {
+            -1L
+        }
+    }
+
+    fun getLatestAppRating(): AppRatingModel? {
+        try {
+            val db = readableDatabase ?: return null
+            val cursor = db.rawQuery("SELECT * FROM $TABLE_APP_RATINGS ORDER BY $COLUMN_RATING_ID DESC LIMIT 1", null)
+            if (cursor.moveToFirst()) {
+                val id = cursor.getInt(cursor.getColumnIndexOrThrow(COLUMN_RATING_ID))
+                val score = cursor.getInt(cursor.getColumnIndexOrThrow(COLUMN_RATING_SCORE))
+                val feedback = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_RATING_FEEDBACK)) ?: ""
+                val timestamp = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_RATING_TIMESTAMP)) ?: ""
+                cursor.close()
+                return AppRatingModel(id, score, feedback, timestamp)
+            }
+            cursor.close()
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+        return null
+    }
+
+    fun getAllAppRatings(): List<AppRatingModel> {
+        val list = mutableListOf<AppRatingModel>()
+        try {
+            val db = readableDatabase ?: return list
+            val cursor = db.rawQuery("SELECT * FROM $TABLE_APP_RATINGS ORDER BY $COLUMN_RATING_ID DESC", null)
+            if (cursor.moveToFirst()) {
+                val idCol = cursor.getColumnIndexOrThrow(COLUMN_RATING_ID)
+                val scoreCol = cursor.getColumnIndexOrThrow(COLUMN_RATING_SCORE)
+                val feedbackCol = cursor.getColumnIndexOrThrow(COLUMN_RATING_FEEDBACK)
+                val timeCol = cursor.getColumnIndexOrThrow(COLUMN_RATING_TIMESTAMP)
+                do {
+                    val id = cursor.getInt(idCol)
+                    val score = cursor.getInt(scoreCol)
+                    val feedback = cursor.getString(feedbackCol) ?: ""
+                    val timestamp = cursor.getString(timeCol) ?: ""
+                    list.add(AppRatingModel(id, score, feedback, timestamp))
+                } while (cursor.moveToNext())
+            }
+            cursor.close()
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+        return list
+    }
 }
+
+

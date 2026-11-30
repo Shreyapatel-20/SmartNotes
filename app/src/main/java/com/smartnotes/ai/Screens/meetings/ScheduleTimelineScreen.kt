@@ -17,13 +17,13 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.motionEventSpy
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -34,9 +34,6 @@ import com.smartnotes.ai.R
 import com.smartnotes.ai.db.ScheduledMeetingModel
 import com.smartnotes.ai.db.UserDatabaseHelper
 import com.smartnotes.ai.ui.theme.Lufga
-import androidx.compose.ui.modifier.*
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalInspectionMode
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -53,6 +50,12 @@ data class TimelineMeetingData(
     val accentStripeColor: Color
 )
 
+data class TimelineDayData(
+    val dayName: String,
+    val dayNum: String,
+    val monthYearStr: String
+)
+
 @Composable
 fun ScheduleTimelineScreen(
     onBackClick: () -> Unit = {},
@@ -63,7 +66,6 @@ fun ScheduleTimelineScreen(
     val context = LocalContext.current
     val dbHelper = remember { if (isPreview) null else UserDatabaseHelper(context) }
     var scheduledMeetingsList by remember { mutableStateOf<List<ScheduledMeetingModel>>(emptyList()) }
-    val monthYearStr = remember { SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(Date()) }
 
     LaunchedEffect(Unit) {
         if (!isPreview && dbHelper != null) {
@@ -71,14 +73,20 @@ fun ScheduleTimelineScreen(
         }
     }
 
-    val daysList = remember {
-        val list = mutableListOf<Pair<String, String>>()
-        val dayOfWeekFormat = SimpleDateFormat("E", Locale.getDefault())
-        val tempCal = Calendar.getInstance()
+    var weekOffset by remember { mutableIntStateOf(0) }
+
+    val daysList = remember(weekOffset) {
+        val list = mutableListOf<TimelineDayData>()
+        val dayOfWeekFormat = SimpleDateFormat("E", Locale.ENGLISH)
+        val monthYearFormat = SimpleDateFormat("MMMM yyyy", Locale.ENGLISH)
+        val tempCal = Calendar.getInstance().apply {
+            add(Calendar.WEEK_OF_YEAR, weekOffset)
+        }
         repeat(7) {
             val dayName = dayOfWeekFormat.format(tempCal.time).take(3)
             val dayNum = tempCal.get(Calendar.DAY_OF_MONTH).toString()
-            list.add(dayName to dayNum)
+            val monthYear = monthYearFormat.format(tempCal.time)
+            list.add(TimelineDayData(dayName, dayNum, monthYear))
             tempCal.add(Calendar.DATE, 1)
         }
         list
@@ -87,11 +95,12 @@ fun ScheduleTimelineScreen(
     var selectedDayIndex by remember { mutableIntStateOf(0) } // Default to today (index 0)
     var selectedSegmentTab by remember { mutableIntStateOf(0) } // 0: Meeting, 1: Schedule
 
-    val selectedDayPair = daysList.getOrNull(selectedDayIndex) ?: ("Tue" to "14")
-    val selectedDayNum = selectedDayPair.second
+    val selectedDayData = daysList.getOrNull(selectedDayIndex) ?: daysList.firstOrNull()
+    val selectedDayNum = selectedDayData?.dayNum ?: "14"
+    val currentDisplayMonthYear = selectedDayData?.monthYearStr ?: remember { SimpleDateFormat("MMMM yyyy", Locale.ENGLISH).format(Date()) }
 
     val activeMeetings = scheduledMeetingsList.filter { meeting ->
-        isMeetingOnDate(meeting.dateText, selectedDayNum, monthYearStr)
+        isMeetingOnDate(meeting.dateText, selectedDayNum, currentDisplayMonthYear)
     }
 
     val pastelColors = remember {
@@ -104,20 +113,16 @@ fun ScheduleTimelineScreen(
         )
     }
 
-    val timelineMeetings = if (activeMeetings.isNotEmpty()) {
-        activeMeetings.mapIndexed { index, meeting ->
-            val colorPair = pastelColors[index % pastelColors.size]
-            TimelineMeetingData(
-                startTime = meeting.timeSlot.takeIf { it.isNotBlank() } ?: "09 AM",
-                endTime = "10 AM",
-                title = meeting.meetingName,
-                subtitle = meeting.keyHighlights.ifBlank { "No key highlights provided." },
-                cardBackgroundColor = colorPair.first,
-                accentStripeColor = colorPair.second
-            )
-        }
-    } else {
-        emptyList()
+    val timelineMeetings = activeMeetings.mapIndexed { index, meeting ->
+        val colorPair = pastelColors[index % pastelColors.size]
+        TimelineMeetingData(
+            startTime = meeting.timeSlot.takeIf { it.isNotBlank() } ?: "09 AM",
+            endTime = "10 AM",
+            title = meeting.meetingName,
+            subtitle = meeting.keyHighlights.ifBlank { "No key highlights provided." },
+            cardBackgroundColor = colorPair.first,
+            accentStripeColor = colorPair.second
+        )
     }
 
     Box(
@@ -142,7 +147,7 @@ fun ScheduleTimelineScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 48.dp, bottom = 12.dp)
-                    .height(24.dp),
+                    .height(25.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
@@ -191,7 +196,7 @@ fun ScheduleTimelineScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(58.dp)
+                        .height(52.dp)
                         .background(Color.White)
                         .padding(6.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -209,8 +214,8 @@ fun ScheduleTimelineScreen(
                         Text(
                             text = "Meeting",
                             fontFamily = Lufga,
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Normal,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Medium,
                             color = if (selectedSegmentTab == 0) Color.White else DarkText
                         )
                     }
@@ -231,8 +236,8 @@ fun ScheduleTimelineScreen(
                         Text(
                             text = "Schedule",
                             fontFamily = Lufga,
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Normal,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Medium,
                             color = if (selectedSegmentTab == 1) Color.White else DarkText
                         )
                     }
@@ -241,7 +246,7 @@ fun ScheduleTimelineScreen(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            // CALENDAR WEEK PICKER BOX (Matching Screenshot with 276.2dp blur & 9% white opacity)
+            // CALENDAR WEEK PICKER BOX
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -257,11 +262,10 @@ fun ScheduleTimelineScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        //.background(Color.White.copy(alpha = 0.09f))
                         .border(1.dp, Color.White.copy(alpha = 0.8f), RoundedCornerShape(28.dp))
                         .padding(16.dp)
                 ) {
-                    // Month Header (< June 2026 >)
+                    // Month Header (< December 2026 >)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -269,15 +273,15 @@ fun ScheduleTimelineScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Default.ChevronLeft,
-                            contentDescription = "Previous Month",
+                            contentDescription = "Previous Week",
                             tint = DarkText,
                             modifier = Modifier
                                 .size(24.dp)
-                                .clickable { }
+                                .clickable { weekOffset-- }
                         )
 
                         Text(
-                            text = monthYearStr,
+                            text = currentDisplayMonthYear,
                             fontFamily = Lufga,
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Normal,
@@ -286,22 +290,22 @@ fun ScheduleTimelineScreen(
 
                         Icon(
                             imageVector = Icons.Default.ChevronRight,
-                            contentDescription = "Next Month",
+                            contentDescription = "Next Week",
                             tint = DarkText,
                             modifier = Modifier
                                 .size(24.dp)
-                                .clickable { }
+                                .clickable { weekOffset++ }
                         )
                     }
 
                     Spacer(modifier = Modifier.height(14.dp))
 
-                    // Days Row with Outlined Capsule Pills
+                    // Days Row
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        daysList.forEachIndexed { index, pair ->
+                        daysList.forEachIndexed { index, dayData ->
                             val isSelected = (index == selectedDayIndex)
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -310,24 +314,25 @@ fun ScheduleTimelineScreen(
                                     .width(44.dp)
                                     .height(70.dp)
                                     .clip(RoundedCornerShape(20.dp))
-                                    //.background(Color.Transparent)
                                     .background(
-                                        brush=if (isSelected){
+                                        brush = if (isSelected) {
                                             Brush.verticalGradient(
-                                        colors=listOf(
-                                            Color(0xFFC084FC),
-                                            Color(0xff9B86FD)
-                                        )
+                                                colors = listOf(
+                                                    Color(0xFFC084FC),
+                                                    Color(0xff9B86FD)
+                                                )
                                             )
-                                    } else {
+                                        } else {
                                             Brush.verticalGradient(
                                                 colors = listOf(
                                                     Color.Transparent,
                                                     Color.Transparent
                                                 )
-                                            )})
+                                            )
+                                        }
+                                    )
                                     .border(
-                                        width = if (isSelected) 1.dp else 1.dp,
+                                        width = 1.dp,
                                         color = if (isSelected) Color(0xff808080) else Color(0xFFC0C0C0),
                                         shape = RoundedCornerShape(20.dp)
                                     )
@@ -335,7 +340,7 @@ fun ScheduleTimelineScreen(
                                     .padding(vertical = 6.dp)
                             ) {
                                 Text(
-                                    text = pair.first,
+                                    text = dayData.dayName,
                                     fontFamily = Lufga,
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Normal,
@@ -345,7 +350,7 @@ fun ScheduleTimelineScreen(
                                 Spacer(modifier = Modifier.height(2.dp))
 
                                 Text(
-                                    text = pair.second,
+                                    text = dayData.dayNum,
                                     fontFamily = Lufga,
                                     fontSize = 14.sp,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
@@ -365,16 +370,34 @@ fun ScheduleTimelineScreen(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
                 contentPadding = PaddingValues(bottom = 24.dp)
             ) {
-                items(timelineMeetings) { item ->
-                    TimelineMeetingCardRow(
-                        data = item,
-                        onClick = onMeetingCardClick
-                    )
+                if (timelineMeetings.isEmpty()) {
+                    item {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 48.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "No meetings scheduled for $selectedDayNum $currentDisplayMonthYear.",
+                                fontFamily = Lufga,
+                                fontSize = 14.sp,
+                                color = Color.Gray,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                } else {
+                    items(timelineMeetings) { item ->
+                        TimelineMeetingCardRow(
+                            data = item,
+                            onClick = onMeetingCardClick
+                        )
+                    }
                 }
             }
         }
     }
-
 }
 
 @Composable
@@ -385,15 +408,14 @@ fun TimelineMeetingCardRow(
     Column(
         modifier = Modifier.fillMaxWidth()
     ) {
-        // TOP TIME MARKER
         Row(
-            //verticalAlignment = Alignment.Top,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Column (
-                modifier = Modifier.height(88.dp).width(67.dp),
-
-            ){
+            Column(
+                modifier = Modifier
+                    .height(88.dp)
+                    .width(67.dp),
+            ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -413,11 +435,8 @@ fun TimelineMeetingCardRow(
                 }
                 Spacer(modifier = Modifier.height(50.dp))
                 Row(
-
-                    modifier = Modifier
-                        .fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
-                    //.padding(top = 4.dp, bottom = 8.dp)
                 ) {
                     Text(
                         text = data.endTime,
@@ -428,22 +447,16 @@ fun TimelineMeetingCardRow(
                         color = Color(0xFF808080),
                         modifier = Modifier.width(48.dp)
                     )
-               // Spacer(modifier = Modifier.weight(1f))
                     HorizontalDivider(
                         thickness = 1.dp,
                         color = Color(0xFFC8C8C8),
-                        modifier = Modifier
-                            .width(21.dp)
+                        modifier = Modifier.width(21.dp)
                     )
                 }
-
             }
 
-
-
             Spacer(modifier = Modifier.width(6.dp))
-//
-//
+
             // OUTER BOX
             Box(
                 modifier = Modifier
@@ -452,23 +465,16 @@ fun TimelineMeetingCardRow(
                     .clip(RoundedCornerShape(30.dp))
                     .background(data.accentStripeColor)
             ) {
-
                 // INNER BOX
                 Row(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(
-                            start = 8.dp,  // Left accent stripe
-                            //top = 4.dp,
-                            //end = 4.dp,
-                            //bottom = 4.dp
-                        )
+                        .padding(start = 8.dp)
                         .clip(RoundedCornerShape(26.dp))
                         .background(data.cardBackgroundColor)
                         .clickable { onClick() },
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-
                     Column(
                         modifier = Modifier
                             .weight(1f)
@@ -495,10 +501,7 @@ fun TimelineMeetingCardRow(
                     }
                 }
             }
-
         }
-
-
     }
     Spacer(modifier = Modifier.size(15.dp))
 }
@@ -510,16 +513,35 @@ fun ScheduleTimelineScreenPreview() {
 }
 
 private fun isMeetingOnDate(meetingDateText: String, dayNumStr: String, monthYearStr: String): Boolean {
-    return try {
-        val format = SimpleDateFormat("MMMM d, yyyy", Locale.getDefault())
-        val date = format.parse(meetingDateText) ?: return false
-        val cal = Calendar.getInstance().apply { time = date }
-        val meetingDay = cal.get(Calendar.DAY_OF_MONTH).toString()
-        val meetingMonthYear = SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(date)
-        meetingDay == dayNumStr && meetingMonthYear.equals(monthYearStr, ignoreCase = true)
+    try {
+        val trimmed = meetingDateText.trim()
+        val formatters = listOf(
+            SimpleDateFormat("d MMMM yyyy", Locale.ENGLISH),
+            SimpleDateFormat("MMMM d yyyy", Locale.ENGLISH),
+            SimpleDateFormat("d MMM yyyy", Locale.ENGLISH),
+            SimpleDateFormat("MMM d yyyy", Locale.ENGLISH),
+            SimpleDateFormat("dd/MM/yy", Locale.ENGLISH)
+        )
+        var parsedCal: Calendar? = null
+        for (fmt in formatters) {
+            fmt.isLenient = false
+            try {
+                val d = fmt.parse(trimmed.replace(",", ""))
+                if (d != null) {
+                    parsedCal = Calendar.getInstance().apply { time = d }
+                    break
+                }
+            } catch (_: Exception) {
+            }
+        }
+
+        if (parsedCal != null) {
+            val meetingDay = parsedCal.get(Calendar.DAY_OF_MONTH).toString()
+            val meetingMonthYear = SimpleDateFormat("MMMM yyyy", Locale.ENGLISH).format(parsedCal.time)
+            return meetingDay == dayNumStr && meetingMonthYear.equals(monthYearStr, ignoreCase = true)
+        }
     } catch (_: Exception) {
-        val parts = meetingDateText.replace(",", "").split(" ")
-        val dayPart = parts.getOrNull(1)
-        dayPart == dayNumStr
     }
+
+    return false
 }
