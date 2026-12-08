@@ -2,6 +2,7 @@ package com.smartnotes.ai
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.*
@@ -65,6 +66,40 @@ class MainActivity : ComponentActivity() {
             var selectedMeetingHighlights by remember { mutableStateOf("UI Design Approval granted for the new dashboard layout.") }
             var selectedRecentMeetingTitle by remember { mutableStateOf("Weekly Team Meeting") }
             var selectedRecentMeetingDate by remember { mutableStateOf("01/02/26 • 10:30 AM") }
+
+            BackHandler(enabled = currentScreen != "home" && currentScreen != "register") {
+                when (currentScreen) {
+                    "notes_options", "profile", "ai_chat" -> currentScreen = "home"
+                    "notes" -> currentScreen = "notes_options"
+                    "add_new_notes" -> currentScreen = "notes"
+                    "note_details" -> currentScreen = "notes"
+                    "text_notes" -> currentScreen = "notes"
+                    "audio_files" -> currentScreen = "notes_options"
+                    "audio_upload" -> currentScreen = "home"
+                    "document_files" -> currentScreen = "notes_options"
+                    "add_document" -> currentScreen = "document_files"
+                    "document_title" -> currentScreen = "add_document"
+                    "document_viewer" -> currentScreen = "document_files"
+                    "image_files" -> currentScreen = "notes_options"
+                    "image_viewer" -> currentScreen = "image_files"
+                    "add_image_folder" -> currentScreen = "image_files"
+                    "add_image" -> currentScreen = "image_viewer"
+                    "recording_files" -> currentScreen = "notes_options"
+                    "recording_audio" -> currentScreen = "home"
+                    "url_files" -> currentScreen = "notes_options"
+                    "youtube_notes" -> currentScreen = "url_files"
+                    "add_meeting_link" -> currentScreen = "youtube_notes"
+                    "add_youtube_link" -> currentScreen = "youtube_notes"
+                    "meeting_links" -> currentScreen = "recent_meeting_links"
+                    "recent_meeting_links" -> currentScreen = "home"
+                    "recent_meeting_notes" -> currentScreen = "recent_meeting_links"
+                    "schedule_meeting" -> currentScreen = "recent_meeting_links"
+                    "add_schedule_meeting" -> currentScreen = "recent_meeting_links"
+                    "meeting_notes" -> currentScreen = "meeting_links"
+                    "ai_chatting" -> currentScreen = "ai_chat"
+                    else -> currentScreen = "home"
+                }
+            }
 
             when (currentScreen) {
 
