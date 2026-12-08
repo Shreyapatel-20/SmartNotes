@@ -1,5 +1,8 @@
 package com.smartnotes.ai.Screens.meetings
 
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -549,6 +552,7 @@ fun SwipeableMeetingCard(
             }
         },
         content = {
+            val context = LocalContext.current
             MeetingCard(
                 backgroundColor = backgroundColor,
                 innerBoxColor = innerBoxColor,
@@ -557,7 +561,21 @@ fun SwipeableMeetingCard(
                 timeText = "${meeting.dateText} • ${meeting.timeSlot}",
                 startInText = startInCalculated,
                 joinButtonColor = joinButtonColor,
-                onCardClick = { onCardClick(meeting.meetingName, meeting.dateText, meeting.keyHighlights) }
+                onCardClick = { onCardClick(meeting.meetingName, meeting.dateText, meeting.keyHighlights) },
+                onJoinClick = {
+                    val rawUrl = meeting.meetingUrl.ifBlank { "https://meet.google.com/abc-defg-hij" }
+                    val fullUrl = if (rawUrl.startsWith("http://") || rawUrl.startsWith("https://")) {
+                        rawUrl
+                    } else {
+                        "https://$rawUrl"
+                    }
+                    try {
+                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(fullUrl))
+                        context.startActivity(intent)
+                    } catch (_: Exception) {
+                        Toast.makeText(context, "Cannot open meeting link: $fullUrl", Toast.LENGTH_SHORT).show()
+                    }
+                }
             )
         },
         enableDismissFromStartToEnd = false,
@@ -574,7 +592,8 @@ fun MeetingCard(
     timeText: String,
     startInText: String,
     joinButtonColor: Color,
-    onCardClick: () -> Unit = {}
+    onCardClick: () -> Unit = {},
+    onJoinClick: () -> Unit = {}
 ) {
     Column(
         modifier = Modifier
@@ -710,7 +729,7 @@ fun MeetingCard(
                     .height(50.dp)
                     .clip(RoundedCornerShape(17.dp))
                     .background(joinButtonColor)
-                    .clickable { }
+                    .clickable { onJoinClick() }
                     .padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {

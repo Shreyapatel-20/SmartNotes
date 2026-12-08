@@ -54,7 +54,8 @@ data class ScheduledMeetingModel(
     val meetingName: String,
     val dateText: String,
     val timeSlot: String,
-    val keyHighlights: String
+    val keyHighlights: String,
+    val meetingUrl: String = ""
 )
 
 data class RecentMeetingNoteModel(
@@ -755,14 +756,19 @@ class UserDatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_
     }
 
     // SCHEDULED MEETINGS Methods
-    fun insertScheduledMeeting(meetingName: String, dateText: String, timeSlot: String, keyHighlights: String): Long {
+    fun insertScheduledMeeting(meetingName: String, dateText: String, timeSlot: String, keyHighlights: String, meetingUrl: String = ""): Long {
         return try {
             val db = writableDatabase ?: return -1L
+            try {
+                db.execSQL("ALTER TABLE $TABLE_SCHEDULED_MEETINGS ADD COLUMN meeting_url TEXT")
+            } catch (_: Exception) {}
+
             val values = ContentValues().apply {
                 put(COLUMN_SM_NAME, meetingName.ifBlank { "Meeting" })
                 put(COLUMN_SM_DATE, dateText)
                 put(COLUMN_SM_SLOT, timeSlot)
                 put(COLUMN_SM_HIGHLIGHTS, keyHighlights)
+                put("meeting_url", meetingUrl.trim())
             }
             db.insert(TABLE_SCHEDULED_MEETINGS, null, values)
         } catch (e: Exception) {
@@ -776,18 +782,20 @@ class UserDatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_
             val db = readableDatabase ?: return list
             val cursor = db.rawQuery("SELECT * FROM $TABLE_SCHEDULED_MEETINGS ORDER BY $COLUMN_SM_ID DESC", null)
             if (cursor.moveToFirst()) {
-                val idIndex = cursor.getColumnIndexOrThrow(COLUMN_SM_ID)
-                val nameIndex = cursor.getColumnIndexOrThrow(COLUMN_SM_NAME)
-                val dateIndex = cursor.getColumnIndexOrThrow(COLUMN_SM_DATE)
-                val slotIndex = cursor.getColumnIndexOrThrow(COLUMN_SM_SLOT)
-                val highlightsIndex = cursor.getColumnIndexOrThrow(COLUMN_SM_HIGHLIGHTS)
+                val idIndex = cursor.getColumnIndex(COLUMN_SM_ID)
+                val nameIndex = cursor.getColumnIndex(COLUMN_SM_NAME)
+                val dateIndex = cursor.getColumnIndex(COLUMN_SM_DATE)
+                val slotIndex = cursor.getColumnIndex(COLUMN_SM_SLOT)
+                val highlightsIndex = cursor.getColumnIndex(COLUMN_SM_HIGHLIGHTS)
+                val urlIndex = cursor.getColumnIndex("meeting_url")
                 do {
-                    val id = cursor.getInt(idIndex)
-                    val name = cursor.getString(nameIndex) ?: "Meeting"
-                    val date = cursor.getString(dateIndex) ?: "June 14, 2026"
-                    val slot = cursor.getString(slotIndex) ?: "9:00 AM"
-                    val highlights = cursor.getString(highlightsIndex) ?: ""
-                    list.add(ScheduledMeetingModel(id, name, date, slot, highlights))
+                    val id = if (idIndex != -1) cursor.getInt(idIndex) else 0
+                    val name = if (nameIndex != -1) cursor.getString(nameIndex) ?: "Meeting" else "Meeting"
+                    val date = if (dateIndex != -1) cursor.getString(dateIndex) ?: "June 14, 2026" else "June 14, 2026"
+                    val slot = if (slotIndex != -1) cursor.getString(slotIndex) ?: "9:00 AM" else "9:00 AM"
+                    val highlights = if (highlightsIndex != -1) cursor.getString(highlightsIndex) ?: "" else ""
+                    val url = if (urlIndex != -1) cursor.getString(urlIndex) ?: "" else ""
+                    list.add(ScheduledMeetingModel(id, name, date, slot, highlights, url))
                 } while (cursor.moveToNext())
             }
             cursor.close()

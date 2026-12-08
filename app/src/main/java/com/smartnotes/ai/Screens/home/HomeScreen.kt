@@ -86,7 +86,6 @@ fun HomeScreen(
     val scrollOffset = scrollState.value.toFloat()
     val headerAlpha = (scrollOffset / 90f).coerceIn(0f, 1f)
     val originalAlpha = (1f - (scrollOffset / 80f)).coerceIn(0f, 1f)
-    val bgAlpha = (scrollOffset / 100f).coerceIn(0f, 0.9f)
 
     SideEffect {
         if (!isPreview) {
@@ -607,7 +606,7 @@ fun HomeScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color.White.copy(alpha = bgAlpha))
+                    .background(Color.Transparent)
                     .statusBarsPadding()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
                     .zIndex(10f),

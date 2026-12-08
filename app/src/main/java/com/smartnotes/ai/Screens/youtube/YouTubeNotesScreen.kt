@@ -1,5 +1,8 @@
 package com.smartnotes.ai.Screens.youtube
 
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -284,13 +287,29 @@ fun YouTubeNotesScreen(
 
 @Composable
 fun YouTubeLinkCard(item: YouTubeLinkItemData) {
+    val context = LocalContext.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(70.dp)
             .clip(RoundedCornerShape(26.dp))
             .background(item.backgroundColor)
-            .clickable { }
+            .clickable {
+                val rawUrl = item.url.trim()
+                if (rawUrl.isNotBlank()) {
+                    val fullUrl = if (rawUrl.startsWith("http://") || rawUrl.startsWith("https://")) {
+                        rawUrl
+                    } else {
+                        "https://$rawUrl"
+                    }
+                    try {
+                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(fullUrl))
+                        context.startActivity(intent)
+                    } catch (_: Exception) {
+                        Toast.makeText(context, "Cannot open link: $fullUrl", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

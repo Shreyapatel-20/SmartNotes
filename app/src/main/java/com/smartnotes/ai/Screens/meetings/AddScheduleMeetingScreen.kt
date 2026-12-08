@@ -55,6 +55,7 @@ fun AddScheduleMeetingScreen(
     var selectedDate by remember { mutableIntStateOf(currentCalendar.get(Calendar.DAY_OF_MONTH)) }
     var selectedSlot by remember { mutableStateOf("9:00 AM") }
     var keyHighlights by remember { mutableStateOf("") }
+    var meetingLink by remember { mutableStateOf("") }
 
     val monthYearStr = remember(currentCalendar.timeInMillis) {
         SimpleDateFormat("MMMM yyyy", Locale.ENGLISH).format(currentCalendar.time)
@@ -333,7 +334,7 @@ fun AddScheduleMeetingScreen(
                                     fontFamily = Lufga,
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isSelected) Color.White else DarkText
+                                    color = if (isSelected) Color.White else Color(0xff808080)
                                 )
                             }
                         }
@@ -463,7 +464,53 @@ fun AddScheduleMeetingScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
+                // MEETING LINK SECTION (ONLINE MEETING LINK)
+                Column {
+                    Text(
+                        text = "Meeting Link",
+                        fontFamily = Lufga,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = DarkText,
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp)
+                            .clip(RoundedCornerShape(50))
+                            .border(1.dp, Color(0xFFC4B5FF), RoundedCornerShape(50))
+                            .background(Color.White.copy(alpha = 0.5f))
+                            .padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        BasicTextField(
+                            value = meetingLink,
+                            onValueChange = { meetingLink = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            textStyle = TextStyle(
+                                fontFamily = Lufga,
+                                fontSize = 15.sp,
+                                color = DarkText
+                            ),
+                            singleLine = true,
+                            decorationBox = { innerTextField ->
+                                if (meetingLink.isEmpty()) {
+                                    Text(
+                                        text = "online meeting link (e.g. Google Meet, Zoom)...",
+                                        fontFamily = Lufga,
+                                        fontSize = 13.sp,
+                                        color = Color(0xFF999999)
+                                    )
+                                }
+                                innerTextField()
+                            }
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(32.dp))
             }
 
             // CONTINUE BUTTON
@@ -481,7 +528,8 @@ fun AddScheduleMeetingScreen(
                             meetingName = nameToSave,
                             dateText = fullDateStr,
                             timeSlot = selectedSlot,
-                            keyHighlights = keyHighlights.trim()
+                            keyHighlights = keyHighlights.trim(),
+                            meetingUrl = meetingLink.trim()
                         )
                         onContinueClick()
                     },
@@ -502,6 +550,7 @@ fun AddScheduleMeetingScreen(
                     )
                 }
             }
+            Spacer(modifier=Modifier.height(50.dp))
 
         }
         Spacer(modifier = Modifier.height(56.dp))

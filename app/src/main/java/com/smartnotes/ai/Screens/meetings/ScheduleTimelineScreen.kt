@@ -344,7 +344,7 @@ fun ScheduleTimelineScreen(
                                     fontFamily = Lufga,
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Normal,
-                                    color = if (isSelected) Color.Black else Color(0xFF808080)
+                                    color = if (isSelected) Color.White else Color(0xFF808080)
                                 )
 
                                 Spacer(modifier = Modifier.height(2.dp))
@@ -354,7 +354,7 @@ fun ScheduleTimelineScreen(
                                     fontFamily = Lufga,
                                     fontSize = 14.sp,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isSelected) Color.Black else Color(0xFF808080)
+                                    color = if (isSelected) Color.White else Color(0xFF808080)
                                 )
                             }
                         }
