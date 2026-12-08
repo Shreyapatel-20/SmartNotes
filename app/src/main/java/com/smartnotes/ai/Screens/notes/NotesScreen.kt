@@ -1,5 +1,7 @@
 package com.smartnotes.ai.Screens.notes
+
 import com.smartnotes.ai.Screens.common.BottomNavigationBar
+import com.smartnotes.ai.Screens.common.MeetingNotificationDialog
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -59,6 +61,7 @@ fun NotesScreen(
     onNavigateToProfile: () -> Unit = {}
 ) {
     var searchQuery by remember { mutableStateOf("") }
+    var showNotificationDialog by remember { mutableStateOf(false) }
 
     Box(
         modifier = Modifier.fillMaxSize()
@@ -106,7 +109,7 @@ fun NotesScreen(
                             .size(50.dp)
                             .clip(CircleShape)
                             .background(Color.White.copy(alpha = 0.85f))
-                            .clickable { },
+                            .clickable { showNotificationDialog = true },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -197,7 +200,6 @@ fun NotesScreen(
                 Spacer(modifier = Modifier.height(16.dp))
 
                 // NOTES GRID
-                // These options open the saved text and audio lists or the other note-related sections.
                 val noteCards = listOf(
                     NoteCardData(
                         title = "Text Notes",
@@ -276,11 +278,17 @@ fun NotesScreen(
                         iconbackgroundcolor = Color(0xffE4F9F6),
                         arrowColor = Color(0xFF339891)
                     )
-
                 )
 
+                val filteredCards = noteCards.filter { item ->
+                    searchQuery.isBlank() ||
+                    item.title.contains(searchQuery, ignoreCase = true) ||
+                    item.subtitle.contains(searchQuery, ignoreCase = true) ||
+                    item.tag.contains(searchQuery, ignoreCase = true)
+                }
+
                 // Render in pairs
-                noteCards.chunked(2).forEach { rowItems ->
+                filteredCards.chunked(2).forEach { rowItems ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -332,6 +340,12 @@ fun NotesScreen(
                         3 -> onNavigateToProfile()
                     }
                 }
+            )
+        }
+
+        if (showNotificationDialog) {
+            MeetingNotificationDialog(
+                onDismiss = { showNotificationDialog = false }
             )
         }
     }
@@ -387,7 +401,7 @@ fun NoteCardItem(
                 )
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+Spacer(modifier = Modifier.height(10.dp))
 
             // Middle text
             Column {

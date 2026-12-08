@@ -32,10 +32,14 @@ import com.smartnotes.ai.ui.theme.Lufga
 
 private val DarkText = Color(0xFF171717)
 
+private fun stripHtmlTags(html: String): String {
+    return html.replace(Regex("<[^>]*>"), "").trim()
+}
+
 // Show the date beside the preview while keeping it separate from the stored body.
 private fun noteCardSubtitle(note: NoteModel): String {
-    val notePreview = note.subtitle.ifBlank { "Saved note" }
-    return if (note.dateText.isBlank()) notePreview else "${note.dateText}   $notePreview"
+    val cleanPreview = stripHtmlTags(note.subtitle).ifBlank { "Saved note" }
+    return if (note.dateText.isBlank()) cleanPreview else "${note.dateText}   $cleanPreview"
 }
 
 @Composable
@@ -213,6 +217,8 @@ fun NewNotesScreen(
                     )
                 }
             }
+            Spacer(modifier = Modifier.height(20.dp))
+
         }
     }
 }

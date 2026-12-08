@@ -22,8 +22,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -80,6 +82,12 @@ fun HomeScreen(
 
     var showNotificationDialog by remember { mutableStateOf(false) }
 
+    val scrollState = rememberScrollState()
+    val scrollOffset = scrollState.value.toFloat()
+    val headerAlpha = (scrollOffset / 90f).coerceIn(0f, 1f)
+    val originalAlpha = (1f - (scrollOffset / 80f)).coerceIn(0f, 1f)
+    val bgAlpha = (scrollOffset / 100f).coerceIn(0f, 0.9f)
+
     SideEffect {
         if (!isPreview) {
             profileImageUri = UserDatabaseHelper(context).getUserProfileImage()
@@ -109,7 +117,7 @@ fun HomeScreen(
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(scrollState)
                     .padding(bottom = 100.dp)
             ) {
 
@@ -119,7 +127,8 @@ fun HomeScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 40.dp),
+                        .padding(top = 40.dp)
+                        .alpha(originalAlpha),
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -183,9 +192,14 @@ fun HomeScreen(
                 }
 
                 Spacer(modifier = Modifier.height(18.dp))
-Column(
-    modifier=Modifier.padding(start=6.dp)
-) {
+                Column(
+                    modifier = Modifier
+                        .padding(start = 6.dp)
+                        .graphicsLayer {
+                            translationY = -scrollOffset.coerceAtMost(100f) * 0.5f
+                            alpha = 1f - headerAlpha
+                        }
+                ) {
     Row(
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -562,6 +576,7 @@ Column(
                     background = Color(0xFFD1F1EF),
                     onClick = onNavigateToDocumentFiles
                 )
+                Spacer(modifier = Modifier.height(100.dp))
             }
 
             // BOTTOM NAVIGATION
@@ -585,6 +600,111 @@ Column(
                     }
                 }
             )
+        }
+
+        // STICKY TOP HEADER WHEN SCROLLING DOWN
+        if (scrollOffset > 10f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color.White.copy(alpha = bgAlpha))
+                    .statusBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .zIndex(10f),
+                contentAlignment = Alignment.CenterEnd
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .graphicsLayer {
+                            translationY = (1f - headerAlpha) * -15f
+                            alpha = headerAlpha
+                        },
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Hi ",
+                            fontSize = 24.sp,
+                            fontFamily = Lufga,
+                            fontWeight = FontWeight.Normal,
+                            color = Color.Gray
+                        )
+                        Text(
+                            text = displayName,
+                            fontSize = 24.sp,
+                            fontFamily = Lufga,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.Black
+                        )
+                    }
+
+                    Row(
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(50.dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.75f))
+                                .clickable { showNotificationDialog = true },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.notification),
+                                contentDescription = "Notification",
+                                tint = Color.Unspecified,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.width(10.dp))
+
+                        Box(
+                            modifier = Modifier
+                                .size(50.dp)
+                                .clip(CircleShape)
+                                .background(Color.LightGray)
+                                .clickable { onNavigateToProfile() },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (profileImageUri.isNotBlank()) {
+                                AndroidView(
+                                    modifier = Modifier.fillMaxSize(),
+                                    factory = { ctx ->
+                                        ImageView(ctx).apply {
+                                            scaleType = ImageView.ScaleType.CENTER_CROP
+                                            try {
+                                                setImageURI(Uri.parse(profileImageUri))
+                                            } catch (_: Exception) {
+                                                setImageResource(R.drawable.profile)
+                                            }
+                                        }
+                                    },
+                                    update = { view ->
+                                        try {
+                                            view.setImageURI(Uri.parse(profileImageUri))
+                                        } catch (_: Exception) {
+                                            view.setImageResource(R.drawable.profile)
+                                        }
+                                    }
+                                )
+                            } else {
+                                Image(
+                                    painter = painterResource(R.drawable.profile),
+                                    contentDescription = "Profile",
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = ContentScale.Crop
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         if (showNotificationDialog) {

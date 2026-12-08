@@ -3,13 +3,15 @@ package com.smartnotes.ai.Screens.notes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.FormatAlignLeft
+import androidx.compose.material.icons.automirrored.filled.FormatAlignRight
 import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
 import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Check
@@ -17,6 +19,7 @@ import androidx.compose.material.icons.filled.FormatBold
 import androidx.compose.material.icons.filled.FormatItalic
 import androidx.compose.material.icons.filled.FormatUnderlined
 import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Link
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -27,9 +30,14 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -38,6 +46,71 @@ import com.smartnotes.ai.db.UserDatabaseHelper
 import com.smartnotes.ai.ui.theme.Lufga
 
 private val DarkText = Color(0xFF242529)
+
+private fun annotatedStringToHtml(annotatedString: AnnotatedString): String {
+    val text = annotatedString.text
+    val spans = annotatedString.spanStyles.sortedByDescending { it.start }
+    var html = text
+    for (span in spans) {
+        val start = span.start
+        val end = minOf(span.end, html.length)
+        if (start >= 0 && start < end && end <= html.length) {
+            val sub = html.substring(start, end)
+            var tagged = sub
+            val style = span.item
+            if (style.fontWeight == FontWeight.Bold) tagged = "<b>$tagged</b>"
+            if (style.fontStyle == FontStyle.Italic) tagged = "<i>$tagged</i>"
+            if (style.textDecoration == TextDecoration.Underline) tagged = "<u>$tagged</u>"
+            if (style.textDecoration == TextDecoration.LineThrough) tagged = "<s>$tagged</s>"
+            if (style.color == Color.Blue) tagged = "<a href=''>$tagged</a>"
+            html = html.substring(0, start) + tagged + html.substring(end)
+        }
+    }
+    return html
+}
+
+private fun parseHtmlToAnnotatedString(html: String): AnnotatedString {
+    val builder = AnnotatedString.Builder()
+    var i = 0
+    val text = html
+    while (i < text.length) {
+        val tagStart = text.indexOf('<', i)
+        if (tagStart == -1) {
+            builder.append(text.substring(i))
+            break
+        }
+        if (tagStart > i) {
+            builder.append(text.substring(i, tagStart))
+        }
+        val tagEnd = text.indexOf('>', tagStart)
+        if (tagEnd == -1) {
+            builder.append(text.substring(tagStart))
+            break
+        }
+        val tag = text.substring(tagStart + 1, tagEnd).lowercase()
+        i = tagEnd + 1
+        val closeTag = "</${tag.split(" ").first()}>"
+        val closeIdx = text.indexOf(closeTag, i, ignoreCase = true)
+        val contentEnd = if (closeIdx != -1) closeIdx else text.length
+        val content = text.substring(i, contentEnd)
+
+        val style = when {
+            tag.contains("b") -> SpanStyle(fontWeight = FontWeight.Bold)
+            tag.contains("i") -> SpanStyle(fontStyle = FontStyle.Italic)
+            tag.contains("u") -> SpanStyle(textDecoration = TextDecoration.Underline)
+            tag.contains("s") -> SpanStyle(textDecoration = TextDecoration.LineThrough)
+            tag.contains("a") -> SpanStyle(color = Color.Blue, textDecoration = TextDecoration.Underline)
+            else -> SpanStyle()
+        }
+
+        builder.pushStyle(style)
+        builder.append(content)
+        builder.pop()
+
+        i = if (closeIdx != -1) closeIdx + closeTag.length else text.length
+    }
+    return builder.toAnnotatedString()
+}
 
 @Composable
 fun NoteDetailsScreen(
@@ -54,17 +127,51 @@ fun NoteDetailsScreen(
     val dbHelper = remember { if (isPreview) null else UserDatabaseHelper(context) }
 
     var titleText by remember { mutableStateOf(noteTitle) }
-    var notesText by remember { mutableStateOf(noteDescription) }
+    var notesText by remember { mutableStateOf(TextFieldValue(parseHtmlToAnnotatedString(noteDescription))) }
     var saveError by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(noteTitle, noteDescription) {
         titleText = noteTitle
-        notesText = noteDescription
+        notesText = TextFieldValue(parseHtmlToAnnotatedString(noteDescription))
+    }
+
+    val applySpanStyle: (SpanStyle) -> Unit = { style ->
+        val selection = notesText.selection
+        if (!selection.collapsed) {
+            val start = minOf(selection.start, selection.end)
+            val end = maxOf(selection.start, selection.end)
+            val currentAnnotated = notesText.annotatedString
+
+            val builder = AnnotatedString.Builder()
+            builder.append(currentAnnotated.subSequence(0, start))
+            builder.pushStyle(style)
+            builder.append(currentAnnotated.text.substring(start, end))
+            builder.pop()
+            builder.append(currentAnnotated.subSequence(end, currentAnnotated.length))
+
+            notesText = TextFieldValue(
+                annotatedString = builder.toAnnotatedString(),
+                selection = selection
+            )
+        } else {
+            val start = selection.start
+            val currentAnnotated = notesText.annotatedString
+            val builder = AnnotatedString.Builder()
+            builder.append(currentAnnotated.subSequence(0, start))
+            builder.pushStyle(style)
+            builder.append("")
+            builder.pop()
+            builder.append(currentAnnotated.subSequence(start, currentAnnotated.length))
+            notesText = TextFieldValue(
+                annotatedString = builder.toAnnotatedString(),
+                selection = selection
+            )
+        }
     }
 
     val saveNoteAction = {
         val trimmedTitle = titleText.trim()
-        val trimmedNotes = notesText.trim()
+        val trimmedNotes = annotatedStringToHtml(notesText.annotatedString).trim()
         if (trimmedTitle.isEmpty() && trimmedNotes.isEmpty()) {
             saveError = "Enter a title or note before saving."
         } else {
@@ -100,6 +207,7 @@ fun NoteDetailsScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .imePadding()
                 .padding(horizontal = 16.dp)
         ) {
 
@@ -205,9 +313,37 @@ fun NoteDetailsScreen(
             // EDITABLE NOTES CONTENT FIELD (NO DATE PREFIX)
             BasicTextField(
                 value = notesText,
-                onValueChange = {
-                    notesText = it
+                onValueChange = { newTf ->
                     saveError = null
+                    val oldText = notesText.text
+                    val newText = newTf.text
+                    if (newText != oldText) {
+                        val currentAnnotated = notesText.annotatedString
+                        val builder = AnnotatedString.Builder(newText)
+                        val diff = newText.length - oldText.length
+                        val editIndex = minOf(newTf.selection.start, oldText.length)
+
+                        for (span in currentAnnotated.spanStyles) {
+                            var start = span.start
+                            var end = span.end
+                            if (editIndex <= start) {
+                                start += diff
+                                end += diff
+                            } else if (editIndex in (start + 1)..end) {
+                                end += diff
+                            }
+                            if (start >= 0 && end <= newText.length && start < end) {
+                                builder.addStyle(span.item, start, end)
+                            }
+                        }
+                        notesText = TextFieldValue(
+                            annotatedString = builder.toAnnotatedString(),
+                            selection = newTf.selection,
+                            composition = newTf.composition
+                        )
+                    } else {
+                        notesText = newTf
+                    }
                 },
                 modifier = Modifier
                     .fillMaxWidth()
@@ -218,7 +354,7 @@ fun NoteDetailsScreen(
                     color = DarkText
                 ),
                 decorationBox = { innerTextField ->
-                    if (notesText.isEmpty()) {
+                    if (notesText.text.isEmpty()) {
                         Text(
                             text = "Notes here",
                             fontFamily = Lufga,
@@ -239,17 +375,18 @@ fun NoteDetailsScreen(
                     .padding(bottom = 32.dp)
                     .clip(RoundedCornerShape(30.dp))
                     .background(Color.White.copy(alpha = 0.85f))
+                    .horizontalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(22.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = "Aa",
                     fontFamily = Lufga,
-                    fontSize = 16.sp,
+                    fontSize = 22.sp,
                     fontWeight = FontWeight.Bold,
                     color = DarkText,
-                    modifier = Modifier.clickable { }
+                    modifier = Modifier.clickable { applySpanStyle(SpanStyle(fontSize = 20.sp)) }
                 )
 
                 Icon(
@@ -257,8 +394,8 @@ fun NoteDetailsScreen(
                     contentDescription = "List",
                     tint = DarkText,
                     modifier = Modifier
-                        .size(20.dp)
-                        .clickable { }
+                        .size(22.dp)
+                        .clickable { applySpanStyle(SpanStyle()) }
                 )
 
                 Icon(
@@ -266,8 +403,8 @@ fun NoteDetailsScreen(
                     contentDescription = "Table",
                     tint = DarkText,
                     modifier = Modifier
-                        .size(20.dp)
-                        .clickable { }
+                        .size(22.dp)
+                        .clickable { applySpanStyle(SpanStyle()) }
                 )
 
                 Icon(
@@ -275,7 +412,7 @@ fun NoteDetailsScreen(
                     contentDescription = "Attachment",
                     tint = DarkText,
                     modifier = Modifier
-                        .size(20.dp)
+                        .size(22.dp)
                         .clickable { }
                 )
 
@@ -284,8 +421,8 @@ fun NoteDetailsScreen(
                     contentDescription = "Bold",
                     tint = DarkText,
                     modifier = Modifier
-                        .size(20.dp)
-                        .clickable { }
+                        .size(22.dp)
+                        .clickable { applySpanStyle(SpanStyle(fontWeight = FontWeight.Bold)) }
                 )
 
                 Icon(
@@ -293,8 +430,8 @@ fun NoteDetailsScreen(
                     contentDescription = "Italic",
                     tint = DarkText,
                     modifier = Modifier
-                        .size(20.dp)
-                        .clickable { }
+                        .size(22.dp)
+                        .clickable { applySpanStyle(SpanStyle(fontStyle = FontStyle.Italic)) }
                 )
 
                 Icon(
@@ -302,7 +439,47 @@ fun NoteDetailsScreen(
                     contentDescription = "Underline",
                     tint = DarkText,
                     modifier = Modifier
-                        .size(20.dp)
+                        .size(22.dp)
+                        .clickable { applySpanStyle(SpanStyle(textDecoration = TextDecoration.Underline)) }
+                )
+
+                // Strikethrough
+                Text(
+                    text = "S̶",
+                    fontFamily = Lufga,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = DarkText,
+                    modifier = Modifier.clickable { applySpanStyle(SpanStyle(textDecoration = TextDecoration.LineThrough)) }
+                )
+
+                // Link
+                Icon(
+                    imageVector = Icons.Default.Link,
+                    contentDescription = "Link",
+                    tint = DarkText,
+                    modifier = Modifier
+                        .size(22.dp)
+                        .clickable { applySpanStyle(SpanStyle(color = Color.Blue, textDecoration = TextDecoration.Underline)) }
+                )
+
+                // Align Left
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.FormatAlignLeft,
+                    contentDescription = "Align Left",
+                    tint = DarkText,
+                    modifier = Modifier
+                        .size(22.dp)
+                        .clickable { }
+                )
+
+                // Align Right
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.FormatAlignRight,
+                    contentDescription = "Align Right",
+                    tint = DarkText,
+                    modifier = Modifier
+                        .size(22.dp)
                         .clickable { }
                 )
             }

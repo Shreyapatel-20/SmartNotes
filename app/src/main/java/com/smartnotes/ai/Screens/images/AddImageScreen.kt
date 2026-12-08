@@ -286,6 +286,8 @@ fun AddImageScreen(
                     )
                 }
             }
+            Spacer(modifier = Modifier.height(20.dp))
+
         }
     }
 }

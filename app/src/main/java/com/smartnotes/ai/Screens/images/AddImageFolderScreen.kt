@@ -309,9 +309,9 @@ fun AddImageFolderScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(50.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(Color.White)
+                        .height(52.dp)
+                        .clip(RoundedCornerShape(30))
+                        .background(Color(0xFFD3C6FC))
                         .padding(horizontal = 20.dp),
                     contentAlignment = Alignment.CenterStart
                 ) {

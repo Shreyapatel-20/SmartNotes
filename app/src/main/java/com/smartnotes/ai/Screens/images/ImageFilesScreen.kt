@@ -215,6 +215,8 @@ fun ImageFilesScreen(
                     )
                 }
             }
+            Spacer(modifier = Modifier.height(20.dp))
+
         }
     }
 }
