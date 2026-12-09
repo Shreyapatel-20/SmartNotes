@@ -45,7 +45,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import com.smartnotes.ai.R
 import com.smartnotes.ai.Screens.common.BottomNavigationBar
-import com.smartnotes.ai.db.ScheduledMeetingModel
 import com.smartnotes.ai.db.UserDatabaseHelper
 import com.smartnotes.ai.ui.theme.Lufga
 import java.text.SimpleDateFormat
@@ -59,7 +58,8 @@ fun ProfileScreen(
     onBackClick: () -> Unit = {},
     onEditProfileClick: () -> Unit = {},
     onMenuItemClick: (String) -> Unit = {},
-    onBottomNavItemSelected: (Int) -> Unit = {}
+    onBottomNavItemSelected: (Int) -> Unit = {},
+    onLogoutClick: () -> Unit = {}
 ) {
     val isPreview = LocalInspectionMode.current
     val context = LocalContext.current
@@ -96,8 +96,7 @@ fun ProfileScreen(
     }
 
     var showRateDialog by remember { mutableStateOf(false) }
-    var showPrivacyDialog by remember { mutableStateOf(false) }
-    var showNotificationDialog by remember { mutableStateOf(false) }
+    var showLogoutDialog by remember { mutableStateOf(false) }
 
     Box(
         modifier = Modifier.fillMaxSize()
@@ -304,12 +303,20 @@ fun ProfileScreen(
                             icon = painterResource(R.drawable.privacy_tip_outline),
                             title = "Privacy Policy",
                             onClick = {
-                                showPrivacyDialog = true
                                 onMenuItemClick("Privacy")
                             }
                         )
 
                         HorizontalDivider(color = Color.White.copy(alpha = 0.6f), thickness = 0.8.dp)
+
+                        // 5. Logout
+                        ProfileMenuItemVector(
+                            icon = painterResource(R.drawable.setting),
+                            title = "Logout",
+                            onClick = {
+                                showLogoutDialog = true
+                            }
+                        )
                     }
                 }
 
@@ -338,17 +345,48 @@ fun ProfileScreen(
             )
         }
 
-        // NOTIFICATION DIALOG
-        if (showNotificationDialog) {
-            NotificationDialog(
-                onDismiss = { showNotificationDialog = false }
-            )
-        }
-
-        // PRIVACY POLICY DIALOG
-        if (showPrivacyDialog) {
-            PrivacyPolicyDialog(
-                onDismiss = { showPrivacyDialog = false }
+        // LOGOUT CONFIRMATION DIALOG
+        if (showLogoutDialog) {
+            AlertDialog(
+                onDismissRequest = { showLogoutDialog = false },
+                title = {
+                    Text(
+                        text = "Logout",
+                        fontFamily = Lufga,
+                        fontWeight = FontWeight.Bold
+                    )
+                },
+                text = {
+                    Text(
+                        text = "Are you sure you want to log out?",
+                        fontFamily = Lufga
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            showLogoutDialog = false
+                            dbHelper?.saveUserName("")
+                            dbHelper?.saveUserProfileImage("")
+                            onLogoutClick()
+                        }
+                    ) {
+                        Text(
+                            text = "Logout",
+                            color = Color(0xFFE53935),
+                            fontFamily = Lufga,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showLogoutDialog = false }) {
+                        Text(
+                            text = "Cancel",
+                            fontFamily = Lufga
+                        )
+                    }
+                }
             )
         }
 
@@ -365,161 +403,6 @@ fun ProfileScreen(
                 selectedIndex = 3,
                 onItemSelected = onBottomNavItemSelected
             )
-        }
-    }
-}
-
-@Composable
-fun NotificationDialog(
-    onDismiss: () -> Unit
-) {
-    val isPreview = LocalInspectionMode.current
-    val context = LocalContext.current
-    val dbHelper = remember { if (isPreview) null else UserDatabaseHelper(context) }
-    var scheduledMeetings by remember { mutableStateOf<List<ScheduledMeetingModel>>(emptyList()) }
-
-    LaunchedEffect(Unit) {
-        if (!isPreview && dbHelper != null) {
-            scheduledMeetings = dbHelper.getAllScheduledMeetings()
-        }
-    }
-
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(28.dp),
-            color = Color.White,
-            shadowElevation = 8.dp,
-            modifier = Modifier
-                .width(500.dp)
-                .fillMaxHeight(0.85f)
-                .padding(horizontal = 10.dp)
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(24.dp)
-            ) {
-                // Header Icon
-                Box(
-                    modifier = Modifier
-                        .size(56.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFFFFF7E6))
-                        .align(Alignment.CenterHorizontally),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.notification_line),
-                        contentDescription = "Notification",
-                        tint = Color(0xFFFF9500),
-                        modifier = Modifier.size(30.dp)
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                // Title
-                Text(
-                    text = "Upcoming Meeting Reminders",
-                    fontFamily = Lufga,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = DarkText,
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Center
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                HorizontalDivider(color = Color(0xFFE5E7EB), thickness = 1.dp)
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                // Scrollable List of Reminders
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    if (scheduledMeetings.isEmpty()) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 32.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "No upcoming meeting reminders found.",
-                                fontFamily = Lufga,
-                                fontSize = 14.sp,
-                                color = Color.Gray,
-                                textAlign = TextAlign.Center
-                            )
-                        }
-                    } else {
-                        scheduledMeetings.forEach { meeting ->
-                            Card(
-                                shape = RoundedCornerShape(16.dp),
-                                colors = CardDefaults.cardColors(containerColor = Color(0xFFF9FAFB)),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(16.dp)
-                                ) {
-                                    Text(
-                                        text = meeting.meetingName,
-                                        fontFamily = Lufga,
-                                        fontSize = 16.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = DarkText
-                                    )
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    Text(
-                                        text = "📅 ${meeting.dateText}  •  ⏰ ${meeting.timeSlot}",
-                                        fontFamily = Lufga,
-                                        fontSize = 13.sp,
-                                        color = Color(0xFF6B7280)
-                                    )
-                                    if (meeting.keyHighlights.isNotBlank()) {
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                        Text(
-                                            text = "Highlights: ${meeting.keyHighlights}",
-                                            fontFamily = Lufga,
-                                            fontSize = 13.sp,
-                                            color = Color(0xFF4B5563)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Close Button
-                Button(
-                    onClick = onDismiss,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp),
-                    shape = RoundedCornerShape(24.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color.Black,
-                        contentColor = Color.White
-                    )
-                ) {
-                    Text(
-                        text = "Close",
-                        fontFamily = Lufga,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            }
         }
     }
 }
@@ -715,153 +598,6 @@ fun RateUsDialog(
                 }
             }
         }
-    }
-}
-
-@Composable
-fun PrivacyPolicyDialog(
-    onDismiss: () -> Unit
-) {
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(28.dp),
-            color = Color.White,
-            shadowElevation = 8.dp,
-            modifier = Modifier
-                .fillMaxWidth()
-                .fillMaxHeight(0.82f)
-                .padding(horizontal = 4.dp)
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(24.dp)
-            ) {
-                // Header Icon
-                Box(
-                    modifier = Modifier
-                        .size(56.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFFE8F1FF))
-                        .align(Alignment.CenterHorizontally),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.privacy_tip_outline),
-                        contentDescription = "Privacy Policy",
-                        tint = Color(0xFF007AFF),
-                        modifier = Modifier.size(30.dp)
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                // Title
-                Text(
-                    text = "Privacy Policy",
-                    fontFamily = Lufga,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = DarkText,
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Center
-                )
-
-                Text(
-                    text = "Last updated: November 2026",
-                    fontFamily = Lufga,
-                    fontSize = 12.sp,
-                    color = Color(0xFF9E9E9E),
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Center
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                HorizontalDivider(color = Color(0xFFE5E7EB), thickness = 1.dp)
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                // Scrollable Content
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .verticalScroll(rememberScrollState())
-                        .padding(end = 4.dp)
-                ) {
-                    PrivacySection(
-                        title = "1. Information We Collect",
-                        content = "SmartNotes AI collects notes, meeting schedules, audio files, and documents that you explicitly create or upload within the application. User profile details like your name are stored locally on your device."
-                    )
-
-                    PrivacySection(
-                        title = "2. How Your Data Is Stored",
-                        content = "Your privacy is our utmost priority. All personal notes, documents, and meeting records are stored securely in local SQLite database on your device. We do not sell or lease your personal information to any third parties."
-                    )
-
-                    PrivacySection(
-                        title = "3. AI Features & Processing",
-                        content = "When utilizing AI Chat and smart summarization features, only the specific prompts and message contents you send are securely transmitted to the Gemini API for generating intelligent responses."
-                    )
-
-                    PrivacySection(
-                        title = "4. Device Permissions",
-                        content = "The app may request access to storage/audio/camera only when you use corresponding features (e.g., uploading recordings, scanning documents, or attaching images to notes)."
-                    )
-
-                    PrivacySection(
-                        title = "5. Contact & Support",
-                        content = "If you have questions regarding this Privacy Policy or need support, please contact us at support@smartnotesai.com."
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Got It Button
-                Button(
-                    onClick = onDismiss,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp),
-                    shape = RoundedCornerShape(24.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color.Black,
-                        contentColor = Color.White
-                    )
-                ) {
-                    Text(
-                        text = "Got It",
-                        fontFamily = Lufga,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PrivacySection(
-    title: String,
-    content: String
-) {
-    Column(modifier = Modifier.padding(bottom = 14.dp)) {
-        Text(
-            text = title,
-            fontFamily = Lufga,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Bold,
-            color = DarkText
-        )
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = content,
-            fontFamily = Lufga,
-            fontSize = 13.sp,
-            color = Color(0xFF616161),
-            lineHeight = 18.sp
-        )
     }
 }
 

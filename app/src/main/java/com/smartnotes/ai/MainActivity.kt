@@ -549,6 +549,9 @@ class MainActivity : ComponentActivity() {
                                 currentScreen = "privacy_policy"
                             }
                         },
+                        onLogoutClick = {
+                            currentScreen = "register"
+                        },
                         onBottomNavItemSelected = { index ->
                             when (index) {
                                 0 -> currentScreen = "home"
