@@ -58,10 +58,10 @@ fun NotesScreen(
     onNavigateToImageFiles: () -> Unit = {},
     onNavigateUrlFiles: () -> Unit = {},
     onNavigateToAiChat: () -> Unit = {},
-    onNavigateToProfile: () -> Unit = {}
+    onNavigateToProfile: () -> Unit = {},
+    onNavigateToNotifications: () -> Unit = {}
 ) {
     var searchQuery by remember { mutableStateOf("") }
-    var showNotificationDialog by remember { mutableStateOf(false) }
 
     Box(
         modifier = Modifier.fillMaxSize()
@@ -109,7 +109,7 @@ fun NotesScreen(
                             .size(50.dp)
                             .clip(CircleShape)
                             .background(Color.White.copy(alpha = 0.85f))
-                            .clickable { showNotificationDialog = true },
+                            .clickable { onNavigateToNotifications() },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -340,12 +340,6 @@ fun NotesScreen(
                         3 -> onNavigateToProfile()
                     }
                 }
-            )
-        }
-
-        if (showNotificationDialog) {
-            MeetingNotificationDialog(
-                onDismiss = { showNotificationDialog = false }
             )
         }
     }

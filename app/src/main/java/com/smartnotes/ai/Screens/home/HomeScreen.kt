@@ -63,7 +63,8 @@ fun HomeScreen(
     onNavigateToDocumentFiles: () -> Unit = {},
     onNavigateToMeetingLinks: () -> Unit = {},
     onNavigateToProfile: () -> Unit = {},
-    onNavigateToAiChat: () -> Unit = {}
+    onNavigateToAiChat: () -> Unit = {},
+    onNavigateToNotifications: () -> Unit = {}
 ) {
     val isPreview = LocalInspectionMode.current
     val context = LocalContext.current
@@ -79,8 +80,6 @@ fun HomeScreen(
             if (isPreview) "" else UserDatabaseHelper(context).getUserProfileImage()
         )
     }
-
-    var showNotificationDialog by remember { mutableStateOf(false) }
 
     val scrollState = rememberScrollState()
     val scrollOffset = scrollState.value.toFloat()
@@ -137,7 +136,7 @@ fun HomeScreen(
                             .size(50.dp)
                             .clip(CircleShape)
                             .background(Color.White.copy(alpha = 0.75f))
-                            .clickable { showNotificationDialog = true },
+                            .clickable { onNavigateToNotifications() },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -650,7 +649,7 @@ fun HomeScreen(
                                 .size(50.dp)
                                 .clip(CircleShape)
                                 .background(Color.White.copy(alpha = 0.75f))
-                                .clickable { showNotificationDialog = true },
+                                .clickable { onNavigateToNotifications() },
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -704,12 +703,6 @@ fun HomeScreen(
                     }
                 }
             }
-        }
-
-        if (showNotificationDialog) {
-            MeetingNotificationDialog(
-                onDismiss = { showNotificationDialog = false }
-            )
         }
     }
 }

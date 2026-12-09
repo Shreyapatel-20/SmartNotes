@@ -272,7 +272,6 @@ fun ProfileScreen(
                             icon = painterResource(R.drawable.notification_line),
                             title = "Notification",
                             onClick = {
-                                showNotificationDialog = true
                                 onMenuItemClick("Notification")
                             }
                         )

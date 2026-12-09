@@ -27,6 +27,8 @@ import com.smartnotes.ai.Screens.meetings.MeetingLinksScreen
 import com.smartnotes.ai.Screens.meetings.MeetingNotesScreen
 import com.smartnotes.ai.Screens.notes.NewNotesScreen
 import com.smartnotes.ai.Screens.notes.NoteDetailsScreen
+import com.smartnotes.ai.Screens.profile.NotificationScreen
+import com.smartnotes.ai.Screens.profile.PrivacyPolicyScreen
 import com.smartnotes.ai.Screens.profile.ProfileScreen
 import com.smartnotes.ai.Screens.meetings.RecentMeetingLinksScreen
 import com.smartnotes.ai.Screens.meetings.RecentMeetingNotesScreen
@@ -96,6 +98,8 @@ class MainActivity : ComponentActivity() {
                     "schedule_meeting" -> currentScreen = "recent_meeting_links"
                     "add_schedule_meeting" -> currentScreen = "recent_meeting_links"
                     "meeting_notes" -> currentScreen = "meeting_links"
+                    "notifications" -> currentScreen = "profile"
+                    "privacy_policy" -> currentScreen = "profile"
                     "ai_chatting" -> currentScreen = "ai_chat"
                     else -> currentScreen = "home"
                 }
@@ -145,6 +149,9 @@ class MainActivity : ComponentActivity() {
                         },
                         onNavigateToAiChat = {
                             currentScreen = "ai_chat"
+                        },
+                        onNavigateToNotifications = {
+                            currentScreen = "notifications"
                         }
                     )
                 }
@@ -184,6 +191,9 @@ class MainActivity : ComponentActivity() {
                         },
                         onNavigateToProfile = {
                             currentScreen = "profile"
+                        },
+                        onNavigateToNotifications = {
+                            currentScreen = "notifications"
                         }
                     )
                 }
@@ -531,6 +541,45 @@ class MainActivity : ComponentActivity() {
                     ProfileScreen(
                         onBackClick = {
                             currentScreen = "home"
+                        },
+                        onMenuItemClick = { item ->
+                            if (item.equals("Notification", ignoreCase = true)) {
+                                currentScreen = "notifications"
+                            } else if (item.equals("Privacy", ignoreCase = true)) {
+                                currentScreen = "privacy_policy"
+                            }
+                        },
+                        onBottomNavItemSelected = { index ->
+                            when (index) {
+                                0 -> currentScreen = "home"
+                                1 -> currentScreen = "notes_options"
+                                2 -> currentScreen = "ai_chat"
+                                3 -> currentScreen = "profile"
+                            }
+                        }
+                    )
+                }
+
+                "notifications" -> {
+                    NotificationScreen(
+                        onBackClick = {
+                            currentScreen = "profile"
+                        },
+                        onBottomNavItemSelected = { index ->
+                            when (index) {
+                                0 -> currentScreen = "home"
+                                1 -> currentScreen = "notes_options"
+                                2 -> currentScreen = "ai_chat"
+                                3 -> currentScreen = "profile"
+                            }
+                        }
+                    )
+                }
+
+                "privacy_policy" -> {
+                    PrivacyPolicyScreen(
+                        onBackClick = {
+                            currentScreen = "profile"
                         },
                         onBottomNavItemSelected = { index ->
                             when (index) {
