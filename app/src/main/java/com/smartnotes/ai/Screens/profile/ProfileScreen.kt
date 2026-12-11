@@ -311,7 +311,7 @@ fun ProfileScreen(
 
                         // 5. Logout
                         ProfileMenuItemVector(
-                            icon = painterResource(R.drawable.setting),
+                            icon = painterResource(R.drawable.logout),
                             title = "Logout",
                             onClick = {
                                 showLogoutDialog = true

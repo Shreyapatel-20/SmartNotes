@@ -226,7 +226,7 @@ fun NotesScreen(
                     NoteCardData(
                         title = "Document file",
                         subtitle = "Aug 20 - 9:58 PM",
-                        tag = "File 1 note",
+                        tag = "Document",
                         tagColor = Color(0xFF339891),
                         icon = painterResource(R.drawable.documents_outline),
                         iconTintColor = Color.Black,
@@ -237,7 +237,7 @@ fun NotesScreen(
                     NoteCardData(
                         title = "Meeting Links",
                         subtitle = "Aug 20 - 9:58 PM",
-                        tag = "File 1 note",
+                        tag = "Meeting",
                         tagColor = Color(0xFFD5854E),
                         icon = painterResource(R.drawable.video),
                         iconTintColor = Color.Black,
@@ -248,7 +248,7 @@ fun NotesScreen(
                     NoteCardData(
                         title = "Image file",
                         subtitle = "Aug 20 - 9:58 PM",
-                        tag = "File 1 note",
+                        tag = "Image",
                         tagColor = Color(0xFFD4AB33),
                         icon = painterResource(R.drawable.image),
                         iconTintColor = Color.Black,
@@ -259,7 +259,7 @@ fun NotesScreen(
                     NoteCardData(
                         title = "Recording audio",
                         subtitle = "Aug 20 - 9:58 PM",
-                        tag = "File 2 note",
+                        tag = "Recording",
                         tagColor = Color(0xFF422BC4),
                         icon = painterResource(R.drawable.microphone),
                         iconTintColor = Color.Black,
@@ -270,7 +270,7 @@ fun NotesScreen(
                     NoteCardData(
                         title = "URL file",
                         subtitle = "Aug 20 - 9:58 PM",
-                        tag = "File 1 note",
+                        tag = "URL",
                         tagColor = Color(0xFF339891),
                         icon = painterResource(R.drawable.url),
                         iconTintColor = Color.Black,
