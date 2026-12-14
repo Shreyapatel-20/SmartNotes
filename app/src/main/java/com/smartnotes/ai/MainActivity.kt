@@ -66,16 +66,21 @@ class MainActivity : ComponentActivity() {
             var selectedMeetingDate by remember { mutableStateOf("June 18, 2026") }
             var selectedMeetingHighlights by remember { mutableStateOf("UI Design Approval granted for the new dashboard layout.") }
 
+            var notesBackDestination by remember { mutableStateOf("home") }
+            var documentBackDestination by remember { mutableStateOf("home") }
+            var meetingBackDestination by remember { mutableStateOf("home") }
+            var urlBackDestination by remember { mutableStateOf("home") }
+
             BackHandler(enabled = currentScreen != "home" && currentScreen != "register") {
                 when (currentScreen) {
                     "notes_options", "profile", "ai_chat" -> currentScreen = "home"
-                    "notes" -> currentScreen = "notes_options"
+                    "notes" -> currentScreen = notesBackDestination
                     "add_new_notes" -> currentScreen = "notes"
                     "note_details" -> currentScreen = "notes"
                     "text_notes" -> currentScreen = "notes"
                     "audio_files" -> currentScreen = "notes_options"
                     "audio_upload" -> currentScreen = "home"
-                    "document_files" -> currentScreen = "notes_options"
+                    "document_files" -> currentScreen = documentBackDestination
                     "add_document" -> currentScreen = "document_files"
                     "document_title" -> currentScreen = "add_document"
                     "document_viewer" -> currentScreen = "document_files"
@@ -85,15 +90,13 @@ class MainActivity : ComponentActivity() {
                     "add_image" -> currentScreen = "image_viewer"
                     "recording_files" -> currentScreen = "notes_options"
                     "recording_audio" -> currentScreen = "home"
-                    "url_files" -> currentScreen = "notes_options"
+                    "url_files" -> currentScreen = urlBackDestination
                     "youtube_notes" -> currentScreen = "url_files"
                     "add_meeting_link" -> currentScreen = "youtube_notes"
                     "add_youtube_link" -> currentScreen = "url_files"
-                    "meeting_links" -> currentScreen = "recent_meeting_links"
-                    "recent_meeting_links" -> currentScreen = "home"
-                    "recent_meeting_notes" -> currentScreen = "recent_meeting_links"
-                    "schedule_meeting" -> currentScreen = "recent_meeting_links"
-                    "add_schedule_meeting" -> currentScreen = "recent_meeting_links"
+                    "meeting_links" -> currentScreen = meetingBackDestination
+                    "schedule_meeting" -> currentScreen = "meeting_links"
+                    "add_schedule_meeting" -> currentScreen = "meeting_links"
                     "meeting_notes" -> currentScreen = "meeting_links"
                     "notifications", "privacy_policy", "edit_profile" -> currentScreen = "profile"
                     "ai_chatting" -> currentScreen = "ai_chat"
@@ -117,12 +120,14 @@ class MainActivity : ComponentActivity() {
                             currentScreen = "notes_options"
                         },
                         onNavigateToNewNotes = {
+                            notesBackDestination = "home"
                             currentScreen = "notes"
                         },
                         onNavigateToYouTubeNotes = {
                             currentScreen = "youtube_notes"
                         },
                         onNavigateUrlFiles = {
+                            urlBackDestination = "home"
                             currentScreen = "url_files"
                         },
                         onNavigateToRecordingAudio = {
@@ -135,9 +140,11 @@ class MainActivity : ComponentActivity() {
                             currentScreen = "audio_upload"
                         },
                         onNavigateToDocumentFiles = {
+                            documentBackDestination = "home"
                             currentScreen = "document_files"
                         },
                         onNavigateToMeetingLinks = {
+                            meetingBackDestination = "home"
                             currentScreen = "meeting_links"
                         },
                         onNavigateToProfile = {
@@ -159,15 +166,18 @@ class MainActivity : ComponentActivity() {
                             currentScreen = "home"
                         },
                         onNavigateToTextNotes = {
+                            notesBackDestination = "notes_options"
                             currentScreen = "notes"
                         },
                         onNavigateToAudioFiles = {
                             currentScreen = "audio_files"
                         },
                         onNavigateToDocumentFiles = {
+                            documentBackDestination = "notes_options"
                             currentScreen = "document_files"
                         },
                         onNavigateToMeetingLinks = {
+                            meetingBackDestination = "notes_options"
                             currentScreen = "meeting_links"
                         },
                         onNavigateToRecordingFiles = {
@@ -177,6 +187,7 @@ class MainActivity : ComponentActivity() {
                             currentScreen = "image_files"
                         },
                         onNavigateUrlFiles = {
+                            urlBackDestination = "notes_options"
                             currentScreen = "url_files"
                         },
                         onNavigateToYouTubeNotes = {
@@ -198,7 +209,7 @@ class MainActivity : ComponentActivity() {
                 "notes" -> {
                     NewNotesScreen(
                         onBackClick = {
-                            currentScreen = "notes_options"
+                            currentScreen = notesBackDestination
                         },
                         onNewNoteClick = {
                             currentScreen = "add_new_notes"
@@ -242,7 +253,7 @@ class MainActivity : ComponentActivity() {
                 "meeting_links" -> {
                     MeetingLinksScreen(
                         onBackClick = {
-                            currentScreen = "notes_options"
+                            currentScreen = meetingBackDestination
                         },
                         onMeetingCardClick = { name, date, highlights ->
                             selectedMeetingName = name
@@ -332,7 +343,7 @@ class MainActivity : ComponentActivity() {
                 "document_files" -> {
                     DocumentFilesScreen(
                         onBackClick = {
-                            currentScreen = "notes_options"
+                            currentScreen = documentBackDestination
                         },
                         onNewDocumentClick = {
                             currentScreen = "add_document"
@@ -463,7 +474,7 @@ class MainActivity : ComponentActivity() {
                 "url_files" -> {
                     UrlFilesScreen(
                         onBackClick = {
-                            currentScreen = "notes_options"
+                            currentScreen = urlBackDestination
                         },
                         onNewLinksClick = {
                             currentScreen = "add_youtube_link"

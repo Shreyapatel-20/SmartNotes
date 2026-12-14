@@ -346,16 +346,40 @@ fun SwipeableRecordingCard(
     onEditClick: () -> Unit,
     onDelete: () -> Unit
 ) {
+    var showDeleteDialog by remember { mutableStateOf(false) }
     val dismissState = rememberSwipeToDismissBoxState(
         confirmValueChange = { dismissValue ->
             if (dismissValue == SwipeToDismissBoxValue.EndToStart) {
-                onDelete()
-                true
+                showDeleteDialog = true
+                false
             } else {
                 false
             }
         }
     )
+
+    if (showDeleteDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeleteDialog = false },
+            title = { Text("Delete Recording", fontFamily = Lufga, fontWeight = FontWeight.Bold) },
+            text = { Text("Are you sure you want to delete recording '${file.title}'?", fontFamily = Lufga) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDeleteDialog = false
+                        onDelete()
+                    }
+                ) {
+                    Text("Delete", color = Color.Red, fontFamily = Lufga, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteDialog = false }) {
+                    Text("Cancel", fontFamily = Lufga)
+                }
+            }
+        )
+    }
 
     SwipeToDismissBox(
         state = dismissState,
