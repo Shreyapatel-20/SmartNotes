@@ -8,7 +8,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import com.smartnotes.ai.NotesNativeVideoAd
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -39,6 +40,7 @@ import com.smartnotes.ai.R
 import com.smartnotes.ai.db.AudioFileModel
 import com.smartnotes.ai.db.UserDatabaseHelper
 import com.smartnotes.ai.ui.theme.Lufga
+import com.smartnotes.ai.utils.InterstitialAdManager
 import kotlinx.coroutines.delay
 import java.util.Locale
 
@@ -59,6 +61,7 @@ fun AudioFilesScreen(
     val isPreview = LocalInspectionMode.current
     val context = LocalContext.current
     val dbHelper = remember { if (isPreview) null else UserDatabaseHelper(context) }
+    val adManager = remember { InterstitialAdManager(context) }
 
     var searchQuery by remember { mutableStateOf("") }
     var audioFilesList by remember {
@@ -218,10 +221,10 @@ fun AudioFilesScreen(
                         }
                     }
                 } else {
-                    items(
+                    itemsIndexed(
                         items = filteredList,
-                        key = { it.id }
-                    ) { file ->
+                        key = { _, file -> file.id }
+                    ) { index, file ->
                         var showEditDialog by remember { mutableStateOf(false) }
                         var newTitleText by remember { mutableStateOf(file.title) }
 
@@ -273,6 +276,16 @@ fun AudioFilesScreen(
                                 audioFilesList = dbHelper?.getAllAudioFiles(type = "upload") ?: emptyList()
                             }
                         )
+
+                        if ((index + 1) % 3 == 0) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            NotesNativeVideoAd(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp),
+                                notesAdUnitId = "ca-app-pub-3940256099942544/2247696110"
+                            )
+                        }
                     }
                 }
             }
@@ -284,7 +297,17 @@ fun AudioFilesScreen(
                     .padding(bottom = 28.dp)
             ) {
                 Button(
-                    onClick = onNewAudioFileClick,
+                    onClick = {
+                        adManager.onNoteSaved()
+                        val activity = context as? android.app.Activity
+                        if (activity != null) {
+                            adManager.onNewNoteClick(activity) {
+                                onNewAudioFileClick()
+                            }
+                        } else {
+                            onNewAudioFileClick()
+                        }
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(60.dp),

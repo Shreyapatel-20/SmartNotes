@@ -5,7 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -26,9 +26,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.smartnotes.ai.NotesNativeVideoAd
 import com.smartnotes.ai.R
 import com.smartnotes.ai.db.ImageModel
 import com.smartnotes.ai.db.UserDatabaseHelper
+import com.smartnotes.ai.utils.InterstitialAdManager
 import com.smartnotes.ai.ui.theme.Lufga
 
 private val DarkText = Color(0xFF242529)
@@ -48,6 +50,7 @@ fun ImageFilesScreen(
     val isPreview = LocalInspectionMode.current
     val context = LocalContext.current
     val dbHelper = remember { if (isPreview) null else UserDatabaseHelper(context) }
+    val adManager = remember { InterstitialAdManager(context) }
 
     var imagesList by remember {
         mutableStateOf(
@@ -161,10 +164,10 @@ fun ImageFilesScreen(
                     }
                 } else {
                     val entries = folderGroups.entries.toList()
-                    items(
+                    itemsIndexed(
                         items = entries,
-                        key = { it.key }
-                    ) { (folderName, itemsInFolder) ->
+                        key = { _, entry -> entry.key }
+                    ) { index, (folderName, itemsInFolder) ->
                         val cardBg = pastelColors[folderName.hashCode().let { if (it < 0) -it else it } % pastelColors.size]
                         val detailsText = "08/01/26   ${itemsInFolder.size} images"
 
@@ -178,6 +181,16 @@ fun ImageFilesScreen(
                                 imagesList = dbHelper?.getAllImages() ?: emptyList()
                             }
                         )
+
+                        if ((index + 1) % 7 == 0) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            NotesNativeVideoAd(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp),
+                                notesAdUnitId = "ca-app-pub-3940256099942544/2247696110"
+                            )
+                        }
                     }
                 }
             }
@@ -190,7 +203,17 @@ fun ImageFilesScreen(
                     .padding(vertical = 24.dp)
             ) {
                 Button(
-                    onClick = onAddNewImageClick,
+                    onClick = {
+                        adManager.onNoteSaved()
+                        val activity = context as? android.app.Activity
+                        if (activity != null) {
+                            adManager.onNewNoteClick(activity) {
+                                onAddNewImageClick()
+                            }
+                        } else {
+                            onAddNewImageClick()
+                        }
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(60.dp),

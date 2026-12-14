@@ -9,7 +9,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import com.smartnotes.ai.NotesNativeVideoAd
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -32,7 +33,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.smartnotes.ai.R
-import com.smartnotes.ai.Screens.common.BottomNavigationBar
 import com.smartnotes.ai.db.ScheduledMeetingModel
 import com.smartnotes.ai.db.UserDatabaseHelper
 import com.smartnotes.ai.ui.theme.Lufga
@@ -158,7 +158,10 @@ fun NotificationScreen(
                         }
                     }
                 } else {
-                    items(scheduledMeetings, key = { it.id }) { meeting ->
+                    itemsIndexed(
+                        items = scheduledMeetings,
+                        key = { _, meeting -> meeting.id }
+                    ) { index, meeting ->
                         NotificationCard(
                             meeting = meeting,
                             onJoinClick = {
@@ -177,24 +180,19 @@ fun NotificationScreen(
                                 Toast.makeText(context, "Notification removed", Toast.LENGTH_SHORT).show()
                             }
                         )
+
+                        if ((index + 1) % 3 == 0) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            NotesNativeVideoAd(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp),
+                                notesAdUnitId = "ca-app-pub-3940256099942544/2247696110"
+                            )
+                        }
                     }
                 }
             }
-        }
-
-        // BOTTOM NAVIGATION
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(bottom = 12.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            BottomNavigationBar(
-                selectedIndex = 3,
-                onItemSelected = onBottomNavItemSelected
-            )
         }
     }
 }

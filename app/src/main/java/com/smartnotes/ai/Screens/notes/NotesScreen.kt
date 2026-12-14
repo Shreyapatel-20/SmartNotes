@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.smartnotes.ai.NotesNativeVideoAd
 import com.smartnotes.ai.R
 import com.smartnotes.ai.ui.theme.Lufga
 
@@ -187,14 +188,7 @@ fun NotesScreen(
                         color = DarkText
                     )
 
-                    Text(
-                        text = "View all",
-                        color = Color(0xff808080),
-                        fontFamily = Lufga,
-                        fontWeight = FontWeight.Normal,
-                        fontSize = 15.sp,
-                        modifier = Modifier.clickable { onNavigateToTextNotes() }
-                    )
+
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -317,6 +311,14 @@ fun NotesScreen(
                         if (rowItems.size < 2) {
                             Spacer(modifier = Modifier.weight(1f))
                         }
+                    }
+
+                    if (rowItems.any { it.title == "Meeting Links" || it.title == "Document file" }) {
+                        NotesNativeVideoAd(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 8.dp)
+                        )
                     }
                 }
             }

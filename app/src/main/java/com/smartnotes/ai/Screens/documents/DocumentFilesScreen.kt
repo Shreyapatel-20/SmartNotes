@@ -5,7 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import com.smartnotes.ai.NotesNativeVideoAd
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -32,6 +33,7 @@ import androidx.compose.ui.unit.sp
 import com.smartnotes.ai.R
 import com.smartnotes.ai.db.DocumentModel
 import com.smartnotes.ai.db.UserDatabaseHelper
+import com.smartnotes.ai.utils.InterstitialAdManager
 import com.smartnotes.ai.ui.theme.Lufga
 
 private val DarkText = Color(0xFF242529)
@@ -45,6 +47,7 @@ fun DocumentFilesScreen(
     val isPreview = LocalInspectionMode.current
     val context = LocalContext.current
     val dbHelper = remember { if (isPreview) null else UserDatabaseHelper(context) }
+    val adManager = remember { InterstitialAdManager(context) }
 
     var searchQuery by remember { mutableStateOf("") }
     var documentsList by remember {
@@ -202,10 +205,10 @@ fun DocumentFilesScreen(
                         }
                     }
                 } else {
-                    items(
+                    itemsIndexed(
                         items = filteredList,
-                        key = { it.id }
-                    ) { doc ->
+                        key = { _, doc -> doc.id }
+                    ) { index, doc ->
                         SwipeableDocumentCard(
                             title = doc.title,
                             details = doc.details,
@@ -215,6 +218,16 @@ fun DocumentFilesScreen(
                                 documentsList = dbHelper?.getAllDocuments() ?: emptyList()
                             }
                         )
+
+                        if ((index + 1) % 6 == 0) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            NotesNativeVideoAd(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp),
+                                notesAdUnitId = "ca-app-pub-3940256099942544/2247696110"
+                            )
+                        }
                     }
                 }
             }
@@ -226,7 +239,17 @@ fun DocumentFilesScreen(
                     .padding(bottom = 28.dp)
             ) {
                 Button(
-                    onClick = onNewDocumentClick,
+                    onClick = {
+                        adManager.onNoteSaved()
+                        val activity = context as? android.app.Activity
+                        if (activity != null) {
+                            adManager.onNewNoteClick(activity) {
+                                onNewDocumentClick()
+                            }
+                        } else {
+                            onNewDocumentClick()
+                        }
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(60.dp),
@@ -265,16 +288,40 @@ fun SwipeableDocumentCard(
     onClick: () -> Unit,
     onDelete: () -> Unit
 ) {
+    var showDeleteDialog by remember { mutableStateOf(false) }
     val dismissState = rememberSwipeToDismissBoxState(
         confirmValueChange = { dismissValue ->
             if (dismissValue == SwipeToDismissBoxValue.EndToStart) {
-                onDelete()
-                true
+                showDeleteDialog = true
+                false
             } else {
                 false
             }
         }
     )
+
+    if (showDeleteDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeleteDialog = false },
+            title = { Text("Delete Document", fontFamily = Lufga, fontWeight = FontWeight.Bold) },
+            text = { Text("Are you sure you want to delete document '$title'?", fontFamily = Lufga) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDeleteDialog = false
+                        onDelete()
+                    }
+                ) {
+                    Text("Delete", color = Color.Red, fontFamily = Lufga, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteDialog = false }) {
+                    Text("Cancel", fontFamily = Lufga)
+                }
+            }
+        )
+    }
 
     SwipeToDismissBox(
         state = dismissState,

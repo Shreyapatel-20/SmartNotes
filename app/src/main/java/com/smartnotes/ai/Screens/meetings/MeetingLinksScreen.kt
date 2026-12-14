@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.smartnotes.ai.NotesNativeVideoAd
 import com.smartnotes.ai.R
 import com.smartnotes.ai.db.ScheduledMeetingModel
 import com.smartnotes.ai.db.UserDatabaseHelper
@@ -134,7 +135,6 @@ private fun calculateStartIn(dateText: String, timeSlot: String, nowMillis: Long
 @Composable
 fun MeetingLinksScreen(
     onBackClick: () -> Unit = {},
-    onRecentTabClick: () -> Unit = {},
     onMeetingCardClick: (name: String, date: String, highlights: String) -> Unit = { _, _, _ -> },
     onShowScheduleClick: () -> Unit = {},
     onScheduleMeetingClick: () -> Unit = {}
@@ -157,7 +157,6 @@ fun MeetingLinksScreen(
     }
 
     var searchQuery by remember { mutableStateOf("") }
-    var selectedTab by remember { mutableIntStateOf(0) } // 0: Upcoming, 1: Recent
 
     val filteredList = scheduledMeetingsList.filter { meeting ->
         searchQuery.isBlank() ||
@@ -272,59 +271,95 @@ fun MeetingLinksScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // TABS (Upcoming / Recent)
+            // BOTTOM ACTION CARDS (Moved below search bar)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(bottom = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                // Upcoming Tab
+                // Left Action Card
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .fillMaxHeight()
-                        .clip(RoundedCornerShape(30.dp))
-                        .then(
-                            if (selectedTab == 0) Modifier.background(Color.Black)
-                            else Modifier.border(1.dp, Color(0xFFB0B0B0), RoundedCornerShape(30.dp))
-                        )
-                        .clickable { selectedTab = 0 },
-                    contentAlignment = Alignment.Center
+                        .height(160.dp)
+                        .clip(RoundedCornerShape(26.dp))
+                        .background(Color(0xFFEFE9FE))
+                        .clickable { onShowScheduleClick() }
+                        .padding(16.dp)
                 ) {
-                    Text(
-                        text = "Upcoming",
-                        fontFamily = Lufga,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = if (selectedTab == 0) Color.White else DarkText
-                    )
+                    Column(
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(50.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xffFAF4FF)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                painterResource(R.drawable.url),
+                                contentDescription = "Link",
+                                tint = DarkText,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+
+                        Text(
+                            text = "Show\nSchedule\nmetting",
+                            fontFamily = Lufga,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = DarkText,
+                            textAlign = TextAlign.Center,
+                            lineHeight = 20.sp
+                        )
+                    }
                 }
 
-                // Recent Tab
+                // Right Action Card
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .fillMaxHeight()
-                        .clip(RoundedCornerShape(30.dp))
-                        .then(
-                            if (selectedTab == 1) Modifier.background(Color.Black)
-                            else Modifier.border(1.dp, Color(0xFFB0B0B0), RoundedCornerShape(30.dp))
-                        )
-                        .clickable {
-                            selectedTab = 1
-                            onRecentTabClick()
-                        },
-                    contentAlignment = Alignment.Center
+                        .height(160.dp)
+                        .clip(RoundedCornerShape(26.dp))
+                        .background(Color(0xFFFFE4D6))
+                        .clickable { onScheduleMeetingClick() }
+                        .padding(16.dp)
                 ) {
-                    Text(
-                        text = "Recent",
-                        fontFamily = Lufga,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = if (selectedTab == 1) Color.White else DarkText
-                    )
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(50.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xffFFEEE0)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                painterResource(R.drawable.schedule),
+                                contentDescription = "Schedule",
+                                tint = DarkText,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.size(17.dp))
+                        Text(
+                            text = "Schedule\nMeeting",
+                            fontFamily = Lufga,
+                            fontSize = 18.sp,
+                            textAlign = TextAlign.Center,
+                            fontWeight = FontWeight.SemiBold,
+                            color = DarkText,
+                            lineHeight = 23.sp
+                        )
+                    }
                 }
             }
 
@@ -373,99 +408,15 @@ fun MeetingLinksScreen(
                                 scheduledMeetingsList = dbHelper?.getAllScheduledMeetings() ?: emptyList()
                             }
                         )
-                    }
-                }
 
-                // BOTTOM ACTION CARDS
-                item {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 20.dp),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        // Left Action Card
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(160.dp)
-                                .clip(RoundedCornerShape(26.dp))
-                                .background(Color(0xFFEFE9FE))
-                                .clickable { onShowScheduleClick() }
-                                .padding(16.dp)
-                        ) {
-                            Column(
-                                modifier = Modifier.fillMaxSize(),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(50.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(0xffFAF4FF)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        painterResource(R.drawable.url),
-                                        contentDescription = "Link",
-                                        tint = DarkText,
-                                        modifier = Modifier.size(22.dp)
-                                    )
-                                }
-
-                                Text(
-                                    text = "Show\nSchedule\nmetting",
-                                    fontFamily = Lufga,
-                                    fontSize = 18.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = DarkText,
-                                    textAlign = TextAlign.Center,
-                                    lineHeight = 20.sp
-                                )
-                            }
-                        }
-
-                        // Right Action Card
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(160.dp)
-                                .clip(RoundedCornerShape(26.dp))
-                                .background(Color(0xFFFFE4D6))
-                                .clickable { onScheduleMeetingClick() }
-                                .padding(16.dp)
-                        ) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(50.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(0xffFFEEE0)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        painterResource(R.drawable.schedule),
-                                        contentDescription = "Schedule",
-                                        tint = DarkText,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.size(17.dp))
-                                Text(
-                                    text = "Schedule\nMeeting",
-                                    fontFamily = Lufga,
-                                    fontSize = 18.sp,
-                                    textAlign = TextAlign.Center,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = DarkText,
-                                    lineHeight = 23.sp
-                                )
-                            }
+                        if ((index + 1) % 2 == 0) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            NotesNativeVideoAd(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp),
+                                notesAdUnitId = "ca-app-pub-3940256099942544/2247696110"
+                            )
                         }
                     }
                 }

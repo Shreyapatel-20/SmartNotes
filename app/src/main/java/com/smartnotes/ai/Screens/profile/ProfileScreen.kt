@@ -1,14 +1,13 @@
 package com.smartnotes.ai.Screens.profile
 
+import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.ImageView
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -20,6 +19,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.*
@@ -35,14 +38,16 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Dialog
+import com.google.android.gms.ads.AdRequest
+import com.google.android.gms.ads.LoadAdError
+import com.google.android.gms.ads.rewarded.RewardedAd
+import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback
 import com.smartnotes.ai.R
 import com.smartnotes.ai.Screens.common.BottomNavigationBar
 import com.smartnotes.ai.db.UserDatabaseHelper
@@ -64,6 +69,96 @@ fun ProfileScreen(
     val isPreview = LocalInspectionMode.current
     val context = LocalContext.current
     val dbHelper = remember { if (isPreview) null else UserDatabaseHelper(context) }
+    val username = if (isPreview) "preview" else dbHelper?.getUserName()?.trim()?.lowercase() ?: "default"
+    val prefs = remember { context.getSharedPreferences("ad_prefs", Context.MODE_PRIVATE) }
+    var disabledUntil by remember(username) { mutableLongStateOf(prefs.getLong("ads_disabled_until_$username", 0L)) }
+
+    val currentTime = System.currentTimeMillis()
+    val isAdsRemoved = currentTime < disabledUntil
+    val remainingMillis = disabledUntil - currentTime
+    val remainingHours = if (remainingMillis > 0L) (remainingMillis / (1000 * 60 * 60)).coerceAtLeast(1L) else 0L
+
+    var rewardedAd by remember { mutableStateOf<RewardedAd?>(null) }
+    var showRemoveAdsDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        if (!isPreview) {
+            RewardedAd.load(
+                context,
+                "ca-app-pub-3940256099942544/5224354917",
+                AdRequest.Builder().build(),
+                object : RewardedAdLoadCallback() {
+                    override fun onAdLoaded(ad: RewardedAd) {
+                        rewardedAd = ad
+                    }
+
+                    override fun onAdFailedToLoad(error: LoadAdError) {
+                        rewardedAd = null
+                    }
+                }
+            )
+        }
+    }
+
+    val showRewardedAdAction = {
+        val activity = context as? Activity
+        val ad = rewardedAd
+        if (ad != null && activity != null) {
+            ad.show(activity) { _ ->
+                val twelveHoursInMillis = 12 * 60 * 60 * 1000L
+                val newDisabledUntil = System.currentTimeMillis() + twelveHoursInMillis
+                prefs.edit()
+                    .putLong("ads_disabled_until_$username", newDisabledUntil)
+                    .putLong("last_popup_time_$username", System.currentTimeMillis())
+                    .apply()
+                disabledUntil = newDisabledUntil
+                Toast.makeText(context, "Congratulations! Ads removed for the next 12 hours.", Toast.LENGTH_SHORT).show()
+
+                RewardedAd.load(
+                    context,
+                    "ca-app-pub-3940256099942544/5224354917",
+                    AdRequest.Builder().build(),
+                    object : RewardedAdLoadCallback() {
+                        override fun onAdLoaded(loadedAd: RewardedAd) {
+                            rewardedAd = loadedAd
+                        }
+
+                        override fun onAdFailedToLoad(error: LoadAdError) {
+                            rewardedAd = null
+                        }
+                    }
+                )
+            }
+        } else {
+            Toast.makeText(context, "Loading ad, please try again in a moment.", Toast.LENGTH_SHORT).show()
+            RewardedAd.load(
+                context,
+                "ca-app-pub-3940256099942544/5224354917",
+                AdRequest.Builder().build(),
+                object : RewardedAdLoadCallback() {
+                    override fun onAdLoaded(loadedAd: RewardedAd) {
+                        rewardedAd = loadedAd
+                    }
+
+                    override fun onAdFailedToLoad(error: LoadAdError) {
+                        rewardedAd = null
+                    }
+                }
+            )
+        }
+    }
+
+    val handleRemoveAdsClick = {
+        val lastPopupTime = prefs.getLong("last_popup_time_$username", 0L)
+        val twentyFourHoursInMillis = 24 * 60 * 60 * 1000L
+        val is24hPassed = (System.currentTimeMillis() - lastPopupTime) >= twentyFourHoursInMillis
+
+        if (is24hPassed) {
+            showRemoveAdsDialog = true
+        } else {
+            showRewardedAdAction()
+        }
+    }
 
     var savedUserName by remember {
         mutableStateOf(
@@ -76,23 +171,6 @@ fun ProfileScreen(
         mutableStateOf(
             if (isPreview) "" else dbHelper?.getUserProfileImage() ?: ""
         )
-    }
-
-    val imagePickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri: Uri? ->
-        uri?.let { selectedUri ->
-            try {
-                context.contentResolver.takePersistableUriPermission(
-                    selectedUri,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION
-                )
-            } catch (_: Exception) {
-            }
-            profileImageUri = selectedUri.toString()
-            dbHelper?.saveUserProfileImage(selectedUri.toString())
-            Toast.makeText(context, "Profile picture updated successfully!", Toast.LENGTH_SHORT).show()
-        }
     }
 
     var showRateDialog by remember { mutableStateOf(false) }
@@ -161,9 +239,7 @@ fun ProfileScreen(
                 // AVATAR WITH EDIT BADGE
                 Box(
                     contentAlignment = Alignment.BottomEnd,
-                    modifier = Modifier
-                        .size(110.dp)
-                        .clickable { imagePickerLauncher.launch(arrayOf("image/*")) }
+                    modifier = Modifier.size(110.dp)
                 ) {
                     Box(
                         modifier = Modifier
@@ -209,7 +285,7 @@ fun ProfileScreen(
                             .shadow(2.dp, CircleShape)
                             .clip(CircleShape)
                             .background(Color.White)
-                            .clickable { imagePickerLauncher.launch(arrayOf("image/*")) },
+                            .clickable { onEditProfileClick() },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -232,9 +308,9 @@ fun ProfileScreen(
                     color = DarkText
                 )
 
-                Spacer(modifier = Modifier.height(42.dp))
+                Spacer(modifier = Modifier.height(30.dp))
 
-                // MENU OPTIONS CARD
+                // MENU OPTIONS CARD (Original UI with Settings row included)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -309,7 +385,10 @@ fun ProfileScreen(
 
                         HorizontalDivider(color = Color.White.copy(alpha = 0.6f), thickness = 0.8.dp)
 
-                        // 5. Logout
+
+
+
+                        // 6. Logout
                         ProfileMenuItemVector(
                             icon = painterResource(R.drawable.logout),
                             title = "Logout",
@@ -317,6 +396,97 @@ fun ProfileScreen(
                                 showLogoutDialog = true
                             }
                         )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(24.dp))
+
+                // REMOVE ADS FOR 12H CARD (Placed below Logout / Menu options card)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(24.dp))
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .blur(200.dp)
+                            .background(Color.White.copy(alpha = 0.15f))
+                    )
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(Color.White.copy(alpha = 0.4f))
+                            .border(1.dp, Color.White, RoundedCornerShape(24.dp))
+                            .padding(20.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFFE5E1FE)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Block,
+                                    contentDescription = "Remove Ads",
+                                    tint = Color(0xFF6200EE),
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.width(16.dp))
+
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Remove Ads for 12h",
+                                    fontFamily = Lufga,
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = DarkText
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = if (isAdsRemoved) "Active: Ads disabled (~${remainingHours}h remaining)" else "Watch a rewarded ad to disable all ads for 12 hours",
+                                    fontFamily = Lufga,
+                                    fontSize = 13.sp,
+                                    color = Color(0xFF666666)
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        Button(
+                            onClick = { handleRemoveAdsClick() },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (isAdsRemoved) Color(0xFF2E7D32) else Color(0xFF6200EE)
+                            )
+                        ) {
+                            Icon(
+                                imageVector = if (isAdsRemoved) Icons.Default.CheckCircle else Icons.Default.PlayArrow,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = if (isAdsRemoved) "Ads Removed (${remainingHours}h Left)" else "Watch Ad to Remove Ads (12h)",
+                                fontFamily = Lufga,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color.White
+                            )
+                        }
                     }
                 }
 
@@ -342,6 +512,60 @@ fun ProfileScreen(
                     }
                     showRateDialog = false
                 }
+            )
+        }
+
+        // 24-HOUR POPUP CONFIRMATION DIALOG FOR REMOVE ADS
+        if (showRemoveAdsDialog) {
+            AlertDialog(
+                onDismissRequest = { showRemoveAdsDialog = false },
+                title = {
+                    Text(
+                        text = "Remove Ads for 12 Hours",
+                        fontFamily = Lufga,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 18.sp,
+                        color = DarkText
+                    )
+                },
+                text = {
+                    Text(
+                        text = "Watch a short video ad to enjoy a 12-hour ad-free experience across all features!",
+                        fontFamily = Lufga,
+                        fontSize = 14.sp,
+                        color = Color(0xFF555555)
+                    )
+                },
+                confirmButton = {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedButton(
+                            onClick = { showRemoveAdsDialog = false },
+                            modifier = Modifier.weight(1f).height(42.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color.Gray)
+                        ) {
+                            Text("Cancel", fontFamily = Lufga, color = Color.Gray, fontSize = 13.sp)
+                        }
+
+                        Button(
+                            onClick = {
+                                showRemoveAdsDialog = false
+                                showRewardedAdAction()
+                            },
+                            modifier = Modifier.weight(1f).height(42.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6200EE))
+                        ) {
+                            Text("Watch Ad (12h)", fontFamily = Lufga, color = Color.White, fontSize = 13.sp)
+                        }
+                    }
+                },
+                containerColor = Color.White,
+                shape = RoundedCornerShape(20.dp)
             )
         }
 
@@ -401,202 +625,10 @@ fun ProfileScreen(
         ) {
             BottomNavigationBar(
                 selectedIndex = 3,
-                onItemSelected = onBottomNavItemSelected
+                onItemSelected = { index ->
+                    onBottomNavItemSelected(index)
+                }
             )
-        }
-    }
-}
-
-@Composable
-fun RateUsDialog(
-    onDismiss: () -> Unit,
-    onSubmit: (rating: Int, feedback: String) -> Unit
-) {
-    var selectedRating by remember { mutableIntStateOf(5) }
-    var feedbackText by remember { mutableStateOf("") }
-
-    val ratingLabels = listOf(
-        "Very Poor",
-        "Poor",
-        "Good",
-        "Very Good",
-        "Excellent!"
-    )
-
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(28.dp),
-            color = Color.White,
-            shadowElevation = 8.dp,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 4.dp)
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                // Header Icon
-                Box(
-                    modifier = Modifier
-                        .size(60.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFFFFF7E6)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Star,
-                        contentDescription = "Star",
-                        tint = Color(0xFFFFB800),
-                        modifier = Modifier.size(34.dp)
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                // Title
-                Text(
-                    text = "Rate Your Experience",
-                    fontFamily = Lufga,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = DarkText,
-                    textAlign = TextAlign.Center
-                )
-
-                Spacer(modifier = Modifier.height(6.dp))
-
-                // Subtitle
-                Text(
-                    text = "How would you rate our SmartNotes AI app?",
-                    fontFamily = Lufga,
-                    fontSize = 13.sp,
-                    color = Color(0xFF757575),
-                    textAlign = TextAlign.Center
-                )
-
-                Spacer(modifier = Modifier.height(20.dp))
-
-                // 5 Stars Row
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    for (star in 1..5) {
-                        val isSelected = star <= selectedRating
-                        val starColor by animateColorAsState(
-                            targetValue = if (isSelected) Color(0xFFFFB800) else Color(0xFFD1D5DB),
-                            animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-                            label = "star_color"
-                        )
-
-                        IconButton(
-                            onClick = { selectedRating = star },
-                            modifier = Modifier.size(44.dp)
-                        ) {
-                            Icon(
-                                imageVector = if (isSelected) Icons.Filled.Star else Icons.Outlined.StarBorder,
-                                contentDescription = "$star star",
-                                tint = starColor,
-                                modifier = Modifier.size(36.dp)
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                // Rating Label (e.g., "5/5 - Excellent!")
-                Text(
-                    text = "$selectedRating/5  •  ${ratingLabels.getOrElse(selectedRating - 1) { "" }}",
-                    fontFamily = Lufga,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFFFF9500)
-                )
-
-                Spacer(modifier = Modifier.height(18.dp))
-
-                // Optional Feedback Field
-                OutlinedTextField(
-                    value = feedbackText,
-                    onValueChange = { feedbackText = it },
-                    placeholder = {
-                        Text(
-                            text = "Write your feedback (optional)...",
-                            fontFamily = Lufga,
-                            fontSize = 13.sp,
-                            color = Color(0xFF9E9E9E)
-                        )
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(90.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    textStyle = TextStyle(
-                        fontFamily = Lufga,
-                        fontSize = 14.sp,
-                        color = DarkText
-                    ),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Color(0xFFFFB800),
-                        unfocusedBorderColor = Color(0xFFE0E0E0),
-                        focusedContainerColor = Color(0xFFFAFAFA),
-                        unfocusedContainerColor = Color(0xFFFAFAFA)
-                    ),
-                    maxLines = 3
-                )
-
-                Spacer(modifier = Modifier.height(22.dp))
-
-                // Action Buttons
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    // Cancel
-                    OutlinedButton(
-                        onClick = onDismiss,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp),
-                        shape = RoundedCornerShape(24.dp),
-                        border = ButtonDefaults.outlinedButtonBorder(enabled = true),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = DarkText
-                        )
-                    ) {
-                        Text(
-                            text = "Cancel",
-                            fontFamily = Lufga,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-
-                    // Submit
-                    Button(
-                        onClick = { onSubmit(selectedRating, feedbackText) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp),
-                        shape = RoundedCornerShape(24.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color.Black,
-                            contentColor = Color.White
-                        )
-                    ) {
-                        Text(
-                            text = "Submit",
-                            fontFamily = Lufga,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-            }
         }
     }
 }
@@ -611,25 +643,25 @@ fun ProfileMenuItemVector(
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onClick() }
-            .padding(horizontal = 20.dp, vertical = 16.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
             painter = icon,
             contentDescription = title,
             tint = DarkText,
-            modifier = Modifier.size(24.dp)
+            modifier = Modifier.size(22.dp)
         )
-
         Spacer(modifier = Modifier.width(16.dp))
-
         Text(
             text = title,
             fontFamily = Lufga,
             fontSize = 16.sp,
-            fontWeight = FontWeight.Normal,
-            color = DarkText
+            fontWeight = FontWeight.Medium,
+            color = DarkText,
+            modifier = Modifier.weight(1f)
         )
+
     }
 }
 
@@ -639,30 +671,75 @@ fun ProfileMenuItemPainter(
     title: String,
     onClick: () -> Unit = {}
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onClick() }
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            painter = icon,
-            contentDescription = title,
-            tint = DarkText,
-            modifier = Modifier.size(24.dp)
-        )
+    ProfileMenuItemVector(icon = icon, title = title, onClick = onClick)
+}
 
-        Spacer(modifier = Modifier.width(16.dp))
+@Composable
+fun RateUsDialog(
+    onDismiss: () -> Unit = {},
+    onSubmit: (Int, String) -> Unit = { _, _ -> }
+) {
+    var rating by remember { mutableIntStateOf(5) }
+    var feedback by remember { mutableStateOf("") }
 
-        Text(
-            text = title,
-            fontFamily = Lufga,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Normal,
-            color = DarkText
-        )
-    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = "Rate Us",
+                fontFamily = Lufga,
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.Center,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    for (i in 1..5) {
+                        IconButton(onClick = { rating = i }) {
+                            Icon(
+                                imageVector = if (i <= rating) Icons.Filled.Star else Icons.Outlined.StarBorder,
+                                contentDescription = "$i Star",
+                                tint = Color(0xFFFFC107),
+                                modifier = Modifier.size(32.dp)
+                            )
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = feedback,
+                    onValueChange = { feedback = it },
+                    placeholder = { Text("Write your feedback...", fontFamily = Lufga) },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSubmit(rating, feedback) }) {
+                Text(
+                    text = "Submit",
+                    color = Color(0xFF6200EE),
+                    fontFamily = Lufga,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(
+                    text = "Cancel",
+                    fontFamily = Lufga
+                )
+            }
+        }
+    )
 }
 
 @Preview(showBackground = true)

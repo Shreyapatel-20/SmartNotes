@@ -59,6 +59,41 @@ private fun getFileName(context: Context, uri: Uri): String? {
     return result
 }
 
+private fun isDocumentFile(context: Context, uri: Uri): Boolean {
+    val mimeType = context.contentResolver.getType(uri)?.lowercase() ?: ""
+    val fileName = getFileName(context, uri)?.lowercase() ?: ""
+    val isDocMime = mimeType.startsWith("application/pdf") ||
+            mimeType.startsWith("application/msword") ||
+            mimeType.startsWith("application/vnd.openxmlformats-officedocument") ||
+            mimeType.startsWith("application/vnd.ms-") ||
+            mimeType.startsWith("application/rtf") ||
+            mimeType.startsWith("text/")
+    val hasDocExtension = fileName.endsWith(".pdf") ||
+            fileName.endsWith(".doc") ||
+            fileName.endsWith(".docx") ||
+            fileName.endsWith(".txt") ||
+            fileName.endsWith(".rtf") ||
+            fileName.endsWith(".xls") ||
+            fileName.endsWith(".xlsx") ||
+            fileName.endsWith(".ppt") ||
+            fileName.endsWith(".pptx") ||
+            fileName.endsWith(".csv")
+    return isDocMime || hasDocExtension
+}
+
+private val documentMimeTypes = arrayOf(
+    "application/pdf",
+    "application/msword",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "text/plain",
+    "application/rtf",
+    "application/vnd.ms-excel",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "application/vnd.ms-powerpoint",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    "text/csv"
+)
+
 @Composable
 fun AddDocumentScreen(
     onBackClick: () -> Unit = {},
@@ -75,19 +110,25 @@ fun AddDocumentScreen(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
         uri?.let { selectedUri ->
-            try {
-                context.contentResolver.takePersistableUriPermission(
-                    selectedUri,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION
-                )
-            } catch (_: Exception) {
+            if (isDocumentFile(context, selectedUri)) {
+                try {
+                    context.contentResolver.takePersistableUriPermission(
+                        selectedUri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    )
+                } catch (_: Exception) {
+                }
+                val name = getFileName(context, selectedUri) ?: "Document.pdf"
+                selectedFileName = name
+                selectedFileDetails = "1.8 MB • File"
+                selectedFileUri = selectedUri.toString()
+                hasSelectedFile = true
+                selectionError = null
+            } else {
+                selectionError = "Please select a valid document file (e.g. .pdf, .docx, .txt)."
+                hasSelectedFile = false
+                selectedFileUri = ""
             }
-            val name = getFileName(context, selectedUri) ?: "Document.pdf"
-            selectedFileName = name
-            selectedFileDetails = "1.8 MB • File"
-            selectedFileUri = selectedUri.toString()
-            hasSelectedFile = true
-            selectionError = null
         }
     }
 
@@ -156,20 +197,7 @@ fun AddDocumentScreen(
                     .dashedBorder(Color(0xFF000000), 2.dp, 10.dp, 8.dp, 30.dp)
                     .background(Color.White.copy(alpha = 0.4f))
                     .clickable {
-                        filePickerLauncher.launch(
-                            arrayOf(
-                                "application/pdf",
-                                "image/*",
-                                "application/msword",
-                                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                                "text/plain",
-                                "application/vnd.ms-excel",
-                                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                                "application/vnd.ms-powerpoint",
-                                "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-                                "*/*"
-                            )
-                        )
+                        filePickerLauncher.launch(documentMimeTypes)
                     }
                     .padding(24.dp),
                 contentAlignment = Alignment.Center
@@ -206,7 +234,7 @@ fun AddDocumentScreen(
                     Spacer(modifier = Modifier.height(6.dp))
 
                     Text(
-                        text = if (hasSelectedFile) selectedFileDetails else "PDF, JPG, PNG, DOCX, TXT, PPT, XLSX (Up to 50MB)",
+                        text = if (hasSelectedFile) selectedFileDetails else "PDF, DOCX, TXT, PPT, XLSX (Up to 50MB)",
                         fontFamily = Lufga,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Normal,
@@ -221,20 +249,7 @@ fun AddDocumentScreen(
                             .height(40.dp)
                             .width(137.dp),
                         onClick = {
-                            filePickerLauncher.launch(
-                                arrayOf(
-                                    "application/pdf",
-                                    "image/*",
-                                    "application/msword",
-                                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                                    "text/plain",
-                                    "application/vnd.ms-excel",
-                                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                                    "application/vnd.ms-powerpoint",
-                                    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-                                    "*/*"
-                                )
-                            )
+                            filePickerLauncher.launch(documentMimeTypes)
                         },
                         shape = RoundedCornerShape(30.dp),
                         colors = ButtonDefaults.buttonColors(
@@ -275,7 +290,7 @@ fun AddDocumentScreen(
                         if (hasSelectedFile && selectedFileUri.isNotBlank()) {
                             onContinueClick(selectedFileName, selectedFileDetails, selectedFileUri)
                         } else {
-                            selectionError = "Choose a document before continuing."
+                            selectionError = "Choose a valid document file before continuing."
                         }
                     },
                     modifier = Modifier

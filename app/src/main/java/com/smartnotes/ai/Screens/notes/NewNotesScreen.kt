@@ -5,7 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import com.smartnotes.ai.NotesNativeVideoAd
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -29,6 +30,7 @@ import com.smartnotes.ai.R
 import com.smartnotes.ai.db.NoteModel
 import com.smartnotes.ai.db.UserDatabaseHelper
 import com.smartnotes.ai.ui.theme.Lufga
+import com.smartnotes.ai.utils.InterstitialAdManager
 
 private val DarkText = Color(0xFF171717)
 
@@ -51,6 +53,7 @@ fun NewNotesScreen(
     val isPreview = LocalInspectionMode.current
     val context = LocalContext.current
     val dbHelper = remember { if (isPreview) null else UserDatabaseHelper(context) }
+    val adManager = remember { InterstitialAdManager(context) }
 
     var notesList by remember {
         mutableStateOf(
@@ -165,10 +168,10 @@ fun NewNotesScreen(
                         }
                     }
                 } else {
-                    items(
+                    itemsIndexed(
                         items = notesList,
-                        key = { it.id }
-                    ) { note ->
+                        key = { _, note -> note.id }
+                    ) { index, note ->
                         SwipeableNoteCard(
                             note = note,
                             onClick = {
@@ -180,6 +183,16 @@ fun NewNotesScreen(
                                 notesList = dbHelper?.getAllNotes() ?: emptyList()
                             }
                         )
+
+                        if ((index + 1) % 6 == 0) {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            NotesNativeVideoAd(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp),
+                                notesAdUnitId = "ca-app-pub-3940256099942544/2247696110"
+                            )
+                        }
                     }
                 }
             }
@@ -192,7 +205,17 @@ fun NewNotesScreen(
                     .padding(vertical = 24.dp, horizontal = 0.dp)
             ) {
                 Button(
-                    onClick = onNewNoteClick,
+                    onClick = {
+                        adManager.onNoteSaved()
+                        val activity = context as? android.app.Activity
+                        if (activity != null) {
+                            adManager.onNewNoteClick(activity) {
+                                onNewNoteClick()
+                            }
+                        } else {
+                            onNewNoteClick()
+                        }
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(60.dp),

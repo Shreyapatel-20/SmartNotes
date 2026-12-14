@@ -5,7 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import com.smartnotes.ai.NotesNativeVideoAd
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -30,6 +31,7 @@ import com.smartnotes.ai.R
 import com.smartnotes.ai.db.UserDatabaseHelper
 import com.smartnotes.ai.db.YouTubeNoteModel
 import com.smartnotes.ai.ui.theme.Lufga
+import com.smartnotes.ai.utils.InterstitialAdManager
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -52,6 +54,7 @@ fun UrlFilesScreen(
     val isPreview = LocalInspectionMode.current
     val context = LocalContext.current
     val dbHelper = remember { if (isPreview) null else UserDatabaseHelper(context) }
+    val adManager = remember { InterstitialAdManager(context) }
 
     var ytNotesList by remember { mutableStateOf<List<YouTubeNoteModel>>(emptyList()) }
 
@@ -161,10 +164,10 @@ fun UrlFilesScreen(
                     }
                 } else {
                     val entries = folderGroups.entries.toList()
-                    items(
+                    itemsIndexed(
                         items = entries,
-                        key = { it.key }
-                    ) { (folderName, itemsInFolder) ->
+                        key = { _, entry -> entry.key }
+                    ) { index, (folderName, itemsInFolder) ->
                         val colorPair = pastelColors[folderName.hashCode().let { if (it < 0) -it else it } % pastelColors.size]
                         val detailsText = "$currentDate   ${itemsInFolder.size} links"
 
@@ -183,6 +186,16 @@ fun UrlFilesScreen(
                                 ytNotesList = dbHelper?.getAllYouTubeNotes() ?: emptyList()
                             }
                         )
+
+                        if ((index + 1) % 7 == 0) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            NotesNativeVideoAd(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp),
+                                notesAdUnitId = "ca-app-pub-3940256099942544/2247696110"
+                            )
+                        }
                     }
                 }
             }
@@ -195,7 +208,17 @@ fun UrlFilesScreen(
                     .padding(vertical = 24.dp)
             ) {
                 Button(
-                    onClick = onNewLinksClick,
+                    onClick = {
+                        adManager.onNoteSaved()
+                        val activity = context as? android.app.Activity
+                        if (activity != null) {
+                            adManager.onNewNoteClick(activity) {
+                                onNewLinksClick()
+                            }
+                        } else {
+                            onNewLinksClick()
+                        }
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(60.dp),

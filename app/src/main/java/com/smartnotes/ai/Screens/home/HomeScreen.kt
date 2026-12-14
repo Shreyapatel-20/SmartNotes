@@ -4,6 +4,8 @@ package com.smartnotes.ai.Screens.home
 import android.net.Uri
 import android.widget.ImageView
 import androidx.compose.ui.viewinterop.AndroidView
+import com.smartnotes.ai.BannerAd
+import com.smartnotes.ai.NativeVideoAd
 import com.smartnotes.ai.Screens.common.BottomNavigationBar
 import com.smartnotes.ai.Screens.common.MeetingNotificationDialog
 
@@ -84,7 +86,19 @@ fun HomeScreen(
     val scrollState = rememberScrollState()
     val scrollOffset = scrollState.value.toFloat()
     val headerAlpha = (scrollOffset / 90f).coerceIn(0f, 1f)
-    val originalAlpha = (1f - (scrollOffset / 80f)).coerceIn(0f, 1f)
+
+    var isScrolled by remember { mutableStateOf(false) }
+    var previousScrollValue by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(scrollState.value) {
+        val currentScroll = scrollState.value
+        if (currentScroll > 10) {
+            isScrolled = true
+        } else {
+            isScrolled = false
+        }
+        previousScrollValue = currentScroll
+    }
 
     SideEffect {
         if (!isPreview) {
@@ -121,75 +135,16 @@ fun HomeScreen(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // TOP BAR
-                Row(
+                // TOP BAR (Native Video Ad with hidden profile/notification icons until scroll down)
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 40.dp)
-                        .alpha(originalAlpha),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically
                 ) {
-
-                    Box(
-                        modifier = Modifier
-                            .size(50.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.75f))
-                            .clickable { onNavigateToNotifications() },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.notification),
-                            contentDescription = "Notification",
-                            tint = Color.Unspecified,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.width(10.dp))
-
-                    Box(
-                        modifier = Modifier
-                            .size(50.dp)
-                            .clip(CircleShape)
-                            .background(Color.LightGray)
-                            .clickable { onNavigateToProfile() },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (profileImageUri.isNotBlank()) {
-                            AndroidView(
-                                modifier = Modifier.fillMaxSize(),
-                                factory = { ctx ->
-                                    ImageView(ctx).apply {
-                                        scaleType = ImageView.ScaleType.CENTER_CROP
-                                        try {
-                                            setImageURI(Uri.parse(profileImageUri))
-                                        } catch (_: Exception) {
-                                            setImageResource(R.drawable.profile)
-                                        }
-                                    }
-                                },
-                                update = { view ->
-                                    try {
-                                        view.setImageURI(Uri.parse(profileImageUri))
-                                    } catch (_: Exception) {
-                                        view.setImageResource(R.drawable.profile)
-                                    }
-                                }
-                            )
-                        } else {
-                            Image(
-                                painter = painterResource(R.drawable.profile),
-                                contentDescription = "Profile",
-                                modifier = Modifier.fillMaxSize(),
-                                contentScale = ContentScale.Crop
-                            )
-                        }
-                    }
+                    NativeVideoAd()
                 }
 
-                Spacer(modifier = Modifier.height(18.dp))
+                Spacer(modifier = Modifier.height(10.dp))
                 Column(
                     modifier = Modifier
                         .padding(start = 6.dp)
@@ -584,20 +539,32 @@ fun HomeScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(bottom = 12.dp),
+                .navigationBarsPadding(),
             contentAlignment = Alignment.Center
         ) {
-            BottomNavigationBar(
-                selectedIndex = 0,
-                onItemSelected = { index ->
-                    when (index) {
-                        1 -> onNavigateToNotes()
-                        2 -> onNavigateToAiChat()
-                        3 -> onNavigateToProfile()
-                    }
+            if (isScrolled) {
+                BannerAd(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                )
+            } else {
+                Box(
+                    modifier = Modifier.padding(bottom = 12.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    BottomNavigationBar(
+                        selectedIndex = 0,
+                        onItemSelected = { index ->
+                            when (index) {
+                                1 -> onNavigateToNotes()
+                                2 -> onNavigateToAiChat()
+                                3 -> onNavigateToProfile()
+                            }
+                        }
+                    )
                 }
-            )
+            }
         }
 
         // STICKY TOP HEADER WHEN SCROLLING DOWN

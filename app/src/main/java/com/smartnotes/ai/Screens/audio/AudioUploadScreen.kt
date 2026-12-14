@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.smartnotes.ai.BannerAd
 import com.smartnotes.ai.R
 import com.smartnotes.ai.Screens.common.dashedBorder
 import com.smartnotes.ai.ui.theme.Lufga
@@ -61,6 +62,23 @@ private fun getAudioFileName(context: Context, uri: Uri): String? {
     return result
 }
 
+private fun isAudioFile(context: Context, uri: Uri): Boolean {
+    val mimeType = context.contentResolver.getType(uri)
+    val fileName = getAudioFileName(context, uri)?.lowercase() ?: ""
+    val isAudioMime = mimeType?.startsWith("audio") == true || mimeType == "application/ogg" || mimeType == "application/x-flac"
+    val hasAudioExtension = fileName.endsWith(".mp3") ||
+            fileName.endsWith(".wav") ||
+            fileName.endsWith(".m4a") ||
+            fileName.endsWith(".aac") ||
+            fileName.endsWith(".ogg") ||
+            fileName.endsWith(".flac") ||
+            fileName.endsWith(".amr") ||
+            fileName.endsWith(".wma") ||
+            fileName.endsWith(".m4p") ||
+            fileName.endsWith(".opus")
+    return isAudioMime || hasAudioExtension
+}
+
 @Composable
 fun AudioUploadScreen(
     onBackClick: () -> Unit = {},
@@ -77,19 +95,25 @@ fun AudioUploadScreen(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
         uri?.let { selectedUri ->
-            try {
-                context.contentResolver.takePersistableUriPermission(
-                    selectedUri,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION
-                )
-            } catch (_: Exception) {
+            if (isAudioFile(context, selectedUri)) {
+                try {
+                    context.contentResolver.takePersistableUriPermission(
+                        selectedUri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    )
+                } catch (_: Exception) {
+                }
+                val name = getAudioFileName(context, selectedUri) ?: "Audio.mp3"
+                selectedFileName = name
+                selectedFileUri = selectedUri.toString()
+                audioTitle = name.substringBeforeLast(".")
+                hasSelectedFile = true
+                uploadError = null
+            } else {
+                uploadError = "Please select a valid audio file (e.g. .mp3, .wav, .m4a)."
+                hasSelectedFile = false
+                selectedFileUri = ""
             }
-            val name = getAudioFileName(context, selectedUri) ?: "Audio.mp3"
-            selectedFileName = name
-            selectedFileUri = selectedUri.toString()
-            audioTitle = name.substringBeforeLast(".")
-            hasSelectedFile = true
-            uploadError = null
         }
     }
 
@@ -103,7 +127,7 @@ fun AudioUploadScreen(
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.Crop
         )
-
+    BannerAd()
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -111,11 +135,14 @@ fun AudioUploadScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
 
+            Spacer(modifier = Modifier.height(58.dp))
+
+
             // TOP BAR
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 48.dp, bottom = 12.dp)
+                    .padding(bottom = 12.dp)
                     .height(30.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -147,7 +174,7 @@ fun AudioUploadScreen(
                 Spacer(modifier = Modifier.width(36.dp))
             }
 
-            Spacer(modifier = Modifier.height(70.dp))
+            Spacer(modifier = Modifier.height(30.dp))
 
             // DASHED DROPZONE BOX
             Box(
@@ -158,16 +185,7 @@ fun AudioUploadScreen(
                     .dashedBorder(Color(0xFF000000), 2.dp, 10.dp, 8.dp, 30.dp)
                     .background(Color.White.copy(alpha = 0.4f))
                     .clickable {
-                        filePickerLauncher.launch(
-                            arrayOf(
-                                "audio/*",
-                                "application/ogg",
-                                "application/x-flac",
-                                "audio/mpeg",
-                                "audio/wav",
-                                "*/*"
-                            )
-                        )
+                        filePickerLauncher.launch(arrayOf("audio/*"))
                     }
                     .padding(24.dp),
                 contentAlignment = Alignment.Center
@@ -198,7 +216,8 @@ fun AudioUploadScreen(
                         fontFamily = Lufga,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = DarkText
+                        color = DarkText,
+                        textAlign = TextAlign.Center
                     )
 
                     Spacer(modifier = Modifier.height(6.dp))
@@ -217,18 +236,9 @@ fun AudioUploadScreen(
                     Button(
                         modifier = Modifier
                             .height(40.dp)
-                            .width(137.dp),
+                            .width(147.dp),
                         onClick = {
-                            filePickerLauncher.launch(
-                                arrayOf(
-                                    "audio/*",
-                                    "application/ogg",
-                                    "application/x-flac",
-                                    "audio/mpeg",
-                                    "audio/wav",
-                                    "*/*"
-                                )
-                            )
+                            filePickerLauncher.launch(arrayOf("audio/*"))
                         },
                         shape = RoundedCornerShape(30.dp),
                         colors = ButtonDefaults.buttonColors(
@@ -323,7 +333,7 @@ fun AudioUploadScreen(
                     onClick = {
                         when {
                             !hasSelectedFile || selectedFileUri.isBlank() -> {
-                                uploadError = "Choose an audio file before continuing."
+                                uploadError = "Choose a valid audio file before continuing."
                             }
                             audioTitle.isBlank() -> {
                                 uploadError = "Enter a title for the audio file."

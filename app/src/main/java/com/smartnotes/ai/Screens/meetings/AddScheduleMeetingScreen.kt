@@ -31,9 +31,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.smartnotes.ai.BannerAd
 import com.smartnotes.ai.R
 import com.smartnotes.ai.db.UserDatabaseHelper
 import com.smartnotes.ai.ui.theme.Lufga
+import com.smartnotes.ai.utils.InterstitialAdManager
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -49,6 +51,7 @@ fun AddScheduleMeetingScreen(
     val isPreview = LocalInspectionMode.current
     val context = LocalContext.current
     val dbHelper = remember { if (isPreview) null else UserDatabaseHelper(context) }
+    val adManager = remember { InterstitialAdManager(context) }
 
     var meetingName by remember { mutableStateOf("") }
     var currentCalendar by remember { mutableStateOf(Calendar.getInstance()) }
@@ -91,18 +94,21 @@ fun AddScheduleMeetingScreen(
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.Crop
         )
-
+        BannerAd()
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .fillMaxWidth()
                 .padding(horizontal = 16.dp)
         ) {
+
+            Spacer(modifier = Modifier.height(58.dp))
 
             // TOP BAR
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 48.dp, bottom = 12.dp)
+                    .padding(bottom = 12.dp)
                     .height(25.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -522,16 +528,27 @@ fun AddScheduleMeetingScreen(
             ) {
                 Button(
                     onClick = {
-                        val nameToSave = meetingName.trim().ifBlank { "Scheduled Meeting" }
-                        val fullDateStr = "$selectedDate $monthYearStr"
-                        dbHelper?.insertScheduledMeeting(
-                            meetingName = nameToSave,
-                            dateText = fullDateStr,
-                            timeSlot = selectedSlot,
-                            keyHighlights = keyHighlights.trim(),
-                            meetingUrl = meetingLink.trim()
-                        )
-                        onContinueClick()
+                        adManager.onNoteSaved()
+                        val activity = context as? android.app.Activity
+                        val saveAndProceed = {
+                            val nameToSave = meetingName.trim().ifBlank { "Scheduled Meeting" }
+                            val fullDateStr = "$selectedDate $monthYearStr"
+                            dbHelper?.insertScheduledMeeting(
+                                meetingName = nameToSave,
+                                dateText = fullDateStr,
+                                timeSlot = selectedSlot,
+                                keyHighlights = keyHighlights.trim(),
+                                meetingUrl = meetingLink.trim()
+                            )
+                            onContinueClick()
+                        }
+                        if (activity != null) {
+                            adManager.onNewNoteClick(activity) {
+                                saveAndProceed()
+                            }
+                        } else {
+                            saveAndProceed()
+                        }
                     },
                     modifier = Modifier
                         .fillMaxWidth()

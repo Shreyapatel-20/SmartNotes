@@ -41,6 +41,8 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.smartnotes.ai.utils.InterstitialAdManager
+import com.smartnotes.ai.BannerAd
 import com.smartnotes.ai.R
 import com.smartnotes.ai.db.UserDatabaseHelper
 import com.smartnotes.ai.ui.theme.Lufga
@@ -123,6 +125,7 @@ fun AddNewNotesScreen(
     val isPreview = LocalInspectionMode.current
     val context = LocalContext.current
     val dbHelper = remember { if (isPreview) null else UserDatabaseHelper(context) }
+    val adManager = remember { InterstitialAdManager(context) }
 
     var titleText by remember { mutableStateOf("") }
     var notesText by remember { mutableStateOf(TextFieldValue("")) }
@@ -178,6 +181,7 @@ fun AddNewNotesScreen(
 
             if (insertedId > 0L) {
                 saveError = null
+                adManager.onNoteSaved()
                 onSaveSuccess()
                 onBackClick()
             } else {
@@ -196,7 +200,7 @@ fun AddNewNotesScreen(
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.Crop
         )
-
+BannerAd()
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -253,7 +257,9 @@ fun AddNewNotesScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+
+
+            Spacer(modifier = Modifier.height(18.dp))
 
             // TITLE INPUT FIELD
             BasicTextField(

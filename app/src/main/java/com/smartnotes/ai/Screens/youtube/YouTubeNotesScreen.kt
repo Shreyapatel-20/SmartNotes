@@ -16,8 +16,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,10 +34,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.smartnotes.ai.NotesNativeVideoAd
 import com.smartnotes.ai.R
 import com.smartnotes.ai.db.UserDatabaseHelper
 import com.smartnotes.ai.db.YouTubeNoteModel
 import com.smartnotes.ai.ui.theme.Lufga
+import com.smartnotes.ai.utils.InterstitialAdManager
 
 private val DarkText = Color(0xFF171717)
 
@@ -57,6 +59,7 @@ fun YouTubeNotesScreen(
     val isPreview = LocalInspectionMode.current
     val context = LocalContext.current
     val dbHelper = remember { if (isPreview) null else UserDatabaseHelper(context) }
+    val adManager = remember { InterstitialAdManager(context) }
 
     var searchQuery by remember { mutableStateOf("") }
     var youtubeNotesList by remember {
@@ -231,14 +234,25 @@ fun YouTubeNotesScreen(
                     } else {
                         filteredList.forEachIndexed { index, item ->
                             val colorPair = cardColors[index % cardColors.size]
-                            YouTubeLinkCard(
-                                item = YouTubeLinkItemData(
-                                    videoTitle = item.videoTitle,
-                                    url = item.url,
-                                    backgroundColor = colorPair.first,
-                                    iconBackgroundColor = colorPair.second
-                                )
+                            SwipeableYouTubeCard(
+                                item = item,
+                                backgroundColor = colorPair.first,
+                                iconBackgroundColor = colorPair.second,
+                                onDelete = {
+                                    dbHelper?.deleteYouTubeNote(item.id)
+                                    youtubeNotesList = dbHelper?.getAllYouTubeNotes() ?: emptyList()
+                                }
                             )
+
+                            if ((index + 1) % 6 == 0) {
+                                Spacer(modifier = Modifier.height(4.dp))
+                                NotesNativeVideoAd(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 4.dp),
+                                    notesAdUnitId = "ca-app-pub-3940256099942544/2247696110"
+                                )
+                            }
                         }
                     }
                 }
@@ -262,7 +276,17 @@ fun YouTubeNotesScreen(
                     .height(60.dp)
                     .clip(CircleShape)
                     .background(Color.Black)
-                    .clickable { onAddNewLinkClick() },
+                    .clickable {
+                        adManager.onNoteSaved()
+                        val activity = context as? android.app.Activity
+                        if (activity != null) {
+                            adManager.onNewNoteClick(activity) {
+                                onAddNewLinkClick()
+                            }
+                        } else {
+                            onAddNewLinkClick()
+                        }
+                    },
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center
             ) {
@@ -283,6 +307,95 @@ fun YouTubeNotesScreen(
             }
         }
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SwipeableYouTubeCard(
+    item: YouTubeNoteModel,
+    backgroundColor: Color,
+    iconBackgroundColor: Color,
+    onDelete: () -> Unit
+) {
+    var showDeleteDialog by remember { mutableStateOf(false) }
+    val dismissState = rememberSwipeToDismissBoxState(
+        confirmValueChange = { dismissValue ->
+            if (dismissValue == SwipeToDismissBoxValue.EndToStart) {
+                showDeleteDialog = true
+                false
+            } else {
+                false
+            }
+        }
+    )
+
+    if (showDeleteDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeleteDialog = false },
+            title = { Text("Delete YouTube Link", fontFamily = Lufga, fontWeight = FontWeight.Bold) },
+            text = { Text("Are you sure you want to delete '${item.videoTitle}'?", fontFamily = Lufga) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDeleteDialog = false
+                        onDelete()
+                    }
+                ) {
+                    Text("Delete", color = Color.Red, fontFamily = Lufga, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteDialog = false }) {
+                    Text("Cancel", fontFamily = Lufga)
+                }
+            }
+        )
+    }
+
+    SwipeToDismissBox(
+        state = dismissState,
+        backgroundContent = {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(26.dp))
+                    .background(Color(0xFFE53935))
+                    .padding(horizontal = 24.dp),
+                contentAlignment = Alignment.CenterEnd
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Delete,
+                        contentDescription = "Delete",
+                        tint = Color.White,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Text(
+                        text = "Delete",
+                        color = Color.White,
+                        fontFamily = Lufga,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp
+                    )
+                }
+            }
+        },
+        content = {
+            YouTubeLinkCard(
+                item = YouTubeLinkItemData(
+                    videoTitle = item.videoTitle,
+                    url = item.url,
+                    backgroundColor = backgroundColor,
+                    iconBackgroundColor = iconBackgroundColor
+                )
+            )
+        },
+        enableDismissFromStartToEnd = false,
+        enableDismissFromEndToStart = true
+    )
 }
 
 @Composable
@@ -365,7 +478,7 @@ fun YouTubeLinkCard(item: YouTubeLinkItemData) {
             imageVector = Icons.AutoMirrored.Filled.ArrowForward,
             contentDescription = "Open Link",
             tint = Color.Black,
-            modifier = Modifier.size(24.dp)
+            modifier = Modifier.size(20.dp)
         )
     }
 }

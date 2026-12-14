@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.smartnotes.ai.BannerAd
 import com.smartnotes.ai.R
 import com.smartnotes.ai.db.UserDatabaseHelper
 import com.smartnotes.ai.ui.theme.Lufga
@@ -203,7 +204,7 @@ fun NoteDetailsScreen(
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.Crop
         )
-
+        BannerAd()
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -260,6 +261,7 @@ fun NoteDetailsScreen(
                 }
             }
 
+
             Spacer(modifier = Modifier.height(12.dp))
 
             // EDITABLE TITLE FIELD
@@ -289,6 +291,8 @@ fun NoteDetailsScreen(
                     innerTextField()
                 }
             )
+
+            Spacer(modifier = Modifier.height(4.dp))
 
             Spacer(modifier = Modifier.height(12.dp))
 

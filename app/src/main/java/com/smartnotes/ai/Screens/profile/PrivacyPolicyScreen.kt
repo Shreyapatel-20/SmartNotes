@@ -25,6 +25,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.smartnotes.ai.BannerAd
 import com.smartnotes.ai.R
 import com.smartnotes.ai.Screens.common.BottomNavigationBar
 import com.smartnotes.ai.ui.theme.Lufga
@@ -46,17 +47,21 @@ fun PrivacyPolicyScreen(
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.Crop
         )
-
+        BannerAd()
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = 16.dp)
         ) {
+            Spacer(modifier = Modifier.height(56.dp))
+
+
+
             // TOP BAR
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 48.dp, bottom = 16.dp)
+                    .padding(bottom = 16.dp)
                     .height(42.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {

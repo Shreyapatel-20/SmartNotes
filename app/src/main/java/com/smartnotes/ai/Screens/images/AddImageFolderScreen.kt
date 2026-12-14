@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.smartnotes.ai.BannerAd
 import com.smartnotes.ai.R
 import com.smartnotes.ai.Screens.common.dashedBorder
 import com.smartnotes.ai.db.UserDatabaseHelper
@@ -123,18 +124,20 @@ fun AddImageFolderScreen(
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.Crop
         )
-
+        BannerAd()
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
 
+            Spacer(modifier = Modifier.height(48.dp))
+
             // TOP BAR
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 40.dp)
+                    .padding(bottom = 12.dp)
                     .height(25.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {

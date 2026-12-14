@@ -27,6 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.smartnotes.ai.BannerAd
 import com.smartnotes.ai.R
 import com.smartnotes.ai.db.UserDatabaseHelper
 import com.smartnotes.ai.ui.theme.Lufga
@@ -46,6 +47,7 @@ fun AddYouTubeLinkScreen(
     var folderText by remember { mutableStateOf(initialFolderTitle) }
     var videoTitleText by remember { mutableStateOf("") }
     var linkText by remember { mutableStateOf("") }
+    var validationError by remember { mutableStateOf<String?>(null) }
 
     var existingFolders by remember { mutableStateOf<List<String>>(emptyList()) }
 
@@ -65,7 +67,7 @@ fun AddYouTubeLinkScreen(
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.Crop
         )
-
+        BannerAd()
         // MAIN CONTENT
         Column(
             modifier = Modifier
@@ -77,13 +79,13 @@ fun AddYouTubeLinkScreen(
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
             ) {
-                Spacer(modifier = Modifier.height(12.dp))
+
+                Spacer(modifier = Modifier.height(58.dp))
 
                 // TOP BAR
                 Row(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 40.dp),
+                        .fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -141,7 +143,10 @@ fun AddYouTubeLinkScreen(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(20.dp))
                                     .background(if (isSelected) Color(0xFFC4B5FF) else Color.White)
-                                    .clickable { folderText = folder }
+                                    .clickable {
+                                        folderText = folder
+                                        validationError = null
+                                    }
                                     .padding(horizontal = 14.dp, vertical = 8.dp)
                             ) {
                                 Text(
@@ -167,7 +172,10 @@ fun AddYouTubeLinkScreen(
                 ) {
                     BasicTextField(
                         value = folderText,
-                        onValueChange = { folderText = it },
+                        onValueChange = {
+                            folderText = it
+                            validationError = null
+                        },
                         modifier = Modifier.fillMaxWidth(),
                         textStyle = TextStyle(
                             fontFamily = Lufga,
@@ -213,7 +221,10 @@ fun AddYouTubeLinkScreen(
                 ) {
                     BasicTextField(
                         value = videoTitleText,
-                        onValueChange = { videoTitleText = it },
+                        onValueChange = {
+                            videoTitleText = it
+                            validationError = null
+                        },
                         modifier = Modifier.fillMaxWidth(),
                         textStyle = TextStyle(
                             fontFamily = Lufga,
@@ -259,7 +270,10 @@ fun AddYouTubeLinkScreen(
                 ) {
                     BasicTextField(
                         value = linkText,
-                        onValueChange = { linkText = it },
+                        onValueChange = {
+                            linkText = it
+                            validationError = null
+                        },
                         modifier = Modifier.fillMaxWidth(),
                         textStyle = TextStyle(
                             fontFamily = Lufga,
@@ -278,6 +292,17 @@ fun AddYouTubeLinkScreen(
                             }
                             innerTextField()
                         }
+                    )
+                }
+
+                validationError?.let { err ->
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = err,
+                        color = Color(0xFFE53935),
+                        fontFamily = Lufga,
+                        fontSize = 13.sp,
+                        modifier = Modifier.padding(start = 4.dp)
                     )
                 }
 
@@ -305,16 +330,26 @@ fun AddYouTubeLinkScreen(
                         val trimmedTitle = videoTitleText.trim()
                         val trimmedLink = linkText.trim()
 
-                        val folderToSave = if (trimmedFolder.isNotBlank()) trimmedFolder else "YouTube"
-                        val titleToSave = if (trimmedTitle.isNotBlank()) trimmedTitle else "Video Title"
-                        val linkToSave = if (trimmedLink.isNotBlank()) trimmedLink else "https://youtube.com/..."
-
-                        dbHelper?.insertYouTubeNote(
-                            folderName = folderToSave,
-                            videoTitle = titleToSave,
-                            url = linkToSave
-                        )
-                        onContinueClick(folderToSave, titleToSave, linkToSave)
+                        when {
+                            trimmedFolder.isBlank() -> {
+                                validationError = "Please enter a folder name."
+                            }
+                            trimmedTitle.isBlank() -> {
+                                validationError = "Please enter a video title."
+                            }
+                            trimmedLink.isBlank() -> {
+                                validationError = "Please enter a YouTube link."
+                            }
+                            else -> {
+                                validationError = null
+                                dbHelper?.insertYouTubeNote(
+                                    folderName = trimmedFolder,
+                                    videoTitle = trimmedTitle,
+                                    url = trimmedLink
+                                )
+                                onContinueClick(trimmedFolder, trimmedTitle, trimmedLink)
+                            }
+                        }
                     },
                 contentAlignment = Alignment.Center
             ) {

@@ -30,6 +30,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.smartnotes.ai.R
 import com.smartnotes.ai.db.ImageModel
 import com.smartnotes.ai.db.UserDatabaseHelper
+import com.smartnotes.ai.utils.InterstitialAdManager
 import com.smartnotes.ai.ui.theme.Lufga
 
 private val DarkText = Color(0xFF242529)
@@ -43,6 +44,7 @@ fun ImageViewerScreen(
     val isPreview = LocalInspectionMode.current
     val context = LocalContext.current
     val dbHelper = remember { if (isPreview) null else UserDatabaseHelper(context) }
+    val adManager = remember { InterstitialAdManager(context) }
 
     var imagesList by remember {
         mutableStateOf(
@@ -220,7 +222,17 @@ fun ImageViewerScreen(
                     .padding(vertical = 16.dp)
             ) {
                 Button(
-                    onClick = onAddImageClick,
+                    onClick = {
+                        adManager.onNoteSaved()
+                        val activity = context as? android.app.Activity
+                        if (activity != null) {
+                            adManager.onNewNoteClick(activity) {
+                                onAddImageClick()
+                            }
+                        } else {
+                            onAddImageClick()
+                        }
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(60.dp),

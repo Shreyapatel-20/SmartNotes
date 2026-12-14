@@ -23,7 +23,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.focus.focusModifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -38,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
+import com.smartnotes.ai.BannerAd
 import com.smartnotes.ai.R
 import com.smartnotes.ai.db.UserDatabaseHelper
 import com.smartnotes.ai.ui.theme.Lufga
@@ -47,6 +47,12 @@ import java.util.Date
 import java.util.Locale
 
 private val DarkText = Color(0xFF242529)
+
+private fun formatRecordingTime(seconds: Int): String {
+    val mins = seconds / 60
+    val secs = seconds % 60
+    return String.format(Locale.getDefault(), "%02d:%02d", mins, secs)
+}
 
 @Composable
 fun RecordingAudioScreen(
@@ -58,10 +64,21 @@ fun RecordingAudioScreen(
     val dbHelper = remember { if (isPreview) null else UserDatabaseHelper(context) }
 
     var isRecording by remember { mutableStateOf(false) }
+    var recordingElapsedSeconds by remember { mutableIntStateOf(0) }
     var recordedFilePath by remember { mutableStateOf("") }
     var mediaRecorder by remember { mutableStateOf<MediaRecorder?>(null) }
     var showNameDialog by remember { mutableStateOf(false) }
     var customRecordingName by remember { mutableStateOf("Voice Recording") }
+
+    LaunchedEffect(isRecording) {
+        if (isRecording) {
+            recordingElapsedSeconds = 0
+            while (isRecording) {
+                kotlinx.coroutines.delay(1000L)
+                recordingElapsedSeconds += 1
+            }
+        }
+    }
 
     val startRecording = {
         try {
@@ -199,7 +216,7 @@ fun RecordingAudioScreen(
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.Crop
         )
-
+        BannerAd()
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -207,11 +224,13 @@ fun RecordingAudioScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
 
+            Spacer(modifier = Modifier.height(58.dp))
+
             // TOP BAR
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 58.dp, bottom = 20.dp)
+                    .padding(bottom = 20.dp)
                     .height(25.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -246,39 +265,7 @@ fun RecordingAudioScreen(
                 Spacer(modifier = Modifier.width(36.dp))
             }
 
-            Spacer(modifier = Modifier.size(20.dp))
-
-            Box(
-                modifier = Modifier
-                    .size(280.dp)
-                    .clip(CircleShape)
-                    .background(Color(0xFFF5F5F5)),
-                contentAlignment = Alignment.Center
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(240.dp)
-                        .shadow(
-                            elevation = 24.dp,
-                            shape = CircleShape,
-                            spotColor = Color(0xFFC084FC).copy(alpha = 0.35f)
-                        )
-                        .clip(CircleShape)
-                        .background(
-                            brush = Brush.verticalGradient(
-                                colorStops = arrayOf(
-                                    0.0f to Color(0xFF60A5FF),
-                                    0.33f to Color(0xFF7AFBFF),
-                                    0.59f to Color(0xFFA9C6FF),
-                                    1.0f to Color(0xFFE8A2FF)
-                                )
-                            )
-                        )
-                )
-            }
-
-            Spacer(modifier = Modifier.weight(0.3f))
-            Spacer(modifier = Modifier.size(20.dp))
+            Spacer(modifier = Modifier.height(120.dp))
 
             // AUDIO WAVEFORM
             Row(
@@ -313,18 +300,18 @@ fun RecordingAudioScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // SUBTITLE TEXT
+            // SUBTITLE TEXT / LIVE TIMER
             Text(
-                text = if (isRecording) "Recording audio in progress..." else "Tap mic to start recording\nor organize meetings.",
+                text = if (isRecording) formatRecordingTime(recordingElapsedSeconds) else "Tap mic to start recording\nor organize meetings.",
                 fontFamily = Lufga,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Normal,
-                color = Color(0xFF808080),
+                fontSize = if (isRecording) 24.sp else 14.sp,
+                fontWeight = if (isRecording) FontWeight.Bold else FontWeight.Normal,
+                color = if (isRecording) Color(0xFF6200EE) else Color(0xFF808080),
                 textAlign = TextAlign.Center,
                 lineHeight = 22.sp
             )
 
-            Spacer(modifier = Modifier.size(30.dp))
+            Spacer(modifier = Modifier.size(80.dp))
 
             // MIC & CLOSE CONTROLS
             Box(
@@ -392,7 +379,7 @@ fun RecordingAudioScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.size(20.dp))
+            Spacer(modifier = Modifier.size(40.dp))
 
             // REPLAY & DONE BUTTONS
             Row(
@@ -467,7 +454,6 @@ fun RecordingAudioScreen(
             }
             Spacer(modifier = Modifier.height(20.dp))
         }
-        //Spacer(modifier = Modifier.height(50.dp))
     }
 }
 

@@ -30,8 +30,7 @@ import com.smartnotes.ai.Screens.notes.NoteDetailsScreen
 import com.smartnotes.ai.Screens.profile.NotificationScreen
 import com.smartnotes.ai.Screens.profile.PrivacyPolicyScreen
 import com.smartnotes.ai.Screens.profile.ProfileScreen
-import com.smartnotes.ai.Screens.meetings.RecentMeetingLinksScreen
-import com.smartnotes.ai.Screens.meetings.RecentMeetingNotesScreen
+import com.smartnotes.ai.Screens.profile.EditProfileScreen
 import com.smartnotes.ai.Screens.audio.RecordingAudioScreen
 import com.smartnotes.ai.Screens.audio.RecordingFilesScreen
 import com.smartnotes.ai.Screens.auth.RegisterScreen
@@ -66,8 +65,6 @@ class MainActivity : ComponentActivity() {
             var selectedMeetingName by remember { mutableStateOf("Weekly Team Meeting") }
             var selectedMeetingDate by remember { mutableStateOf("June 18, 2026") }
             var selectedMeetingHighlights by remember { mutableStateOf("UI Design Approval granted for the new dashboard layout.") }
-            var selectedRecentMeetingTitle by remember { mutableStateOf("Weekly Team Meeting") }
-            var selectedRecentMeetingDate by remember { mutableStateOf("01/02/26 • 10:30 AM") }
 
             BackHandler(enabled = currentScreen != "home" && currentScreen != "register") {
                 when (currentScreen) {
@@ -91,15 +88,14 @@ class MainActivity : ComponentActivity() {
                     "url_files" -> currentScreen = "notes_options"
                     "youtube_notes" -> currentScreen = "url_files"
                     "add_meeting_link" -> currentScreen = "youtube_notes"
-                    "add_youtube_link" -> currentScreen = "youtube_notes"
+                    "add_youtube_link" -> currentScreen = "url_files"
                     "meeting_links" -> currentScreen = "recent_meeting_links"
                     "recent_meeting_links" -> currentScreen = "home"
                     "recent_meeting_notes" -> currentScreen = "recent_meeting_links"
                     "schedule_meeting" -> currentScreen = "recent_meeting_links"
                     "add_schedule_meeting" -> currentScreen = "recent_meeting_links"
                     "meeting_notes" -> currentScreen = "meeting_links"
-                    "notifications" -> currentScreen = "profile"
-                    "privacy_policy" -> currentScreen = "profile"
+                    "notifications", "privacy_policy", "edit_profile" -> currentScreen = "profile"
                     "ai_chatting" -> currentScreen = "ai_chat"
                     else -> currentScreen = "home"
                 }
@@ -248,9 +244,6 @@ class MainActivity : ComponentActivity() {
                         onBackClick = {
                             currentScreen = "notes_options"
                         },
-                        onRecentTabClick = {
-                            currentScreen = "recent_meeting_links"
-                        },
                         onMeetingCardClick = { name, date, highlights ->
                             selectedMeetingName = name
                             selectedMeetingDate = date
@@ -266,42 +259,10 @@ class MainActivity : ComponentActivity() {
                     )
                 }
 
-                "recent_meeting_links" -> {
-                    RecentMeetingLinksScreen(
-                        onBackClick = {
-                            currentScreen = "home"
-                        },
-                        onUpcomingTabClick = {
-                            currentScreen = "meeting_links"
-                        },
-                        onMeetingCardClick = { title, date ->
-                            selectedRecentMeetingTitle = title
-                            selectedRecentMeetingDate = date
-                            currentScreen = "recent_meeting_notes"
-                        },
-                        onShowScheduleClick = {
-                            currentScreen = "schedule_meeting"
-                        },
-                        onScheduleMeetingClick = {
-                            currentScreen = "add_schedule_meeting"
-                        }
-                    )
-                }
-
-                "recent_meeting_notes" -> {
-                    RecentMeetingNotesScreen(
-                        meetingTitle = selectedRecentMeetingTitle,
-                        meetingDate = selectedRecentMeetingDate,
-                        onBackClick = {
-                            currentScreen = "recent_meeting_links"
-                        }
-                    )
-                }
-
                 "schedule_meeting" -> {
                     ScheduleTimelineScreen(
                         onBackClick = {
-                            currentScreen = "recent_meeting_links"
+                            currentScreen = "meeting_links"
                         },
                         onScheduleTabClick = {
                             currentScreen = "add_schedule_meeting"
@@ -312,13 +273,13 @@ class MainActivity : ComponentActivity() {
                 "add_schedule_meeting" -> {
                     AddScheduleMeetingScreen(
                         onBackClick = {
-                            currentScreen = "recent_meeting_links"
+                            currentScreen = "meeting_links"
                         },
                         onMeetingToggleClick = {
                             currentScreen = "schedule_meeting"
                         },
                         onContinueClick = {
-                            currentScreen = "recent_meeting_links"
+                            currentScreen = "meeting_links"
                         }
                     )
                 }
@@ -529,10 +490,10 @@ class MainActivity : ComponentActivity() {
                 "add_youtube_link" -> {
                     AddYouTubeLinkScreen(
                         onBackClick = {
-                            currentScreen = "youtube_notes"
+                            currentScreen = "url_files"
                         },
                         onContinueClick = { _, _, _ ->
-                            currentScreen = "youtube_notes"
+                            currentScreen = "url_files"
                         }
                     )
                 }
@@ -541,6 +502,9 @@ class MainActivity : ComponentActivity() {
                     ProfileScreen(
                         onBackClick = {
                             currentScreen = "home"
+                        },
+                        onEditProfileClick = {
+                            currentScreen = "edit_profile"
                         },
                         onMenuItemClick = { item ->
                             if (item.equals("Notification", ignoreCase = true)) {
@@ -579,6 +543,17 @@ class MainActivity : ComponentActivity() {
                     )
                 }
 
+                "edit_profile" -> {
+                    EditProfileScreen(
+                        onBackClick = {
+                            currentScreen = "profile"
+                        },
+                        onSaveSuccess = {
+                            currentScreen = "profile"
+                        }
+                    )
+                }
+
                 "privacy_policy" -> {
                     PrivacyPolicyScreen(
                         onBackClick = {
@@ -595,9 +570,19 @@ class MainActivity : ComponentActivity() {
                     )
                 }
 
+                "edit_profile" -> {
+                    EditProfileScreen(
+                        onBackClick = {
+                            currentScreen = "profile"
+                        },
+                        onSaveSuccess = {
+                            currentScreen = "profile"
+                        }
+                    )
+                }
+
                 "ai_chat" -> {
                     AiChatScreen(
-                        onSettingsClick = {},
                         onStartChatClick = {
                             currentScreen = "ai_chatting"
                         },
@@ -612,10 +597,32 @@ class MainActivity : ComponentActivity() {
                     )
                 }
 
+                "edit_profile" -> {
+                    EditProfileScreen(
+                        onBackClick = {
+                            currentScreen = "profile"
+                        },
+                        onSaveSuccess = {
+                            currentScreen = "profile"
+                        }
+                    )
+                }
+
                 "ai_chatting" -> {
                     ChattingScreen(
                         onBackClick = {
                             currentScreen = "ai_chat"
+                        }
+                    )
+                }
+
+                "edit_profile" -> {
+                    EditProfileScreen(
+                        onBackClick = {
+                            currentScreen = "profile"
+                        },
+                        onSaveSuccess = {
+                            currentScreen = "profile"
                         }
                     )
                 }
